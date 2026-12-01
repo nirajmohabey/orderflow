@@ -102,6 +102,8 @@ async def request_boundaries(request, call_next):
     # Local Swagger needs its own external assets; production disables docs.
     if request.url.path != "/docs":
         response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+    if request.url.path == "/":
+        response.headers["Content-Security-Policy"] += "; frame-src https://portfolio-niraj-mohabeys-projects.vercel.app/demo-metrics.html"
     origin = request.headers.get("origin")
     if origin and origin.rstrip("/") in settings.allowed_origins:
         response.headers["Access-Control-Allow-Origin"] = origin.rstrip("/")
