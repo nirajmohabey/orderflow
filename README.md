@@ -1,16 +1,8 @@
 # OrderFlow
 
-OrderFlow is a tenant-scoped event-to-warehouse system with an operations workbench. It accepts durable source events, preserves immutable history, materializes one current record per entity, and publishes reports only after quality checks. It is built and evaluated with synthetic retailer fixtures.
+OrderFlow follows a retailer’s orders and product updates from incoming events to published warehouse reports. Operators can inspect a revision, retry a failed event, compare inventory, or see which report was kept when a quality check failed. The demo uses synthetic data.
 
-The React interface shows current orders and products, effective price history, an event inbox, source health, terminal quarantine, run checks, last-good reports, and independent inventory differences. The recorded local demonstration includes a real dbt failure that preserves the prior successful report.
-
-**Hosted v0.2.0:** [Open the live workbench](https://orderflow-hazel.vercel.app). FastAPI, Neon PostgreSQL/verified authentication, durable database objects and private Vercel Queue consumers are running on free plans. Actual hosted checks cover durable source ingestion, a successful dbt publication, a controlled dbt failure retaining the last good report, inventory mismatch, real operator sign-in/logout and cross-tenant denial. An isolated recovery of the actual Neon 18 application schema matched all 25 table hashes. [Deployment and operating limits](docs/PRODUCTION.md).
-
-**Handbook update (2026-11-23):** [Customer field mapping, acceptance and handoff](docs/CUSTOMER_MAPPING.md) now demonstrates one noncanonical export through the existing connector. A fresh owned PostgreSQL run passed **196 tests without failures, errors or skips**, including **23 mapping checks** and real dbt; the current built dashboard passed **46 browser checks**. The review patched the separate Linux Airflow SMTP provider constraint from 3.2.0 to 3.2.2 and reconciled stale hosting/identity guidance. The hosted backend, schema, dashboard and runtime dependency locks are unchanged. [Versioned checks and limits](artifacts/handbook-retrofit-2026-11-23/README.md).
-
-**Retained v0.2.0 verification:** 173 native PostgreSQL-backed tests passed with zero failures, errors or skips. The frontend passed 46 current-source browser scenarios using intercepted provider/API responses, separately from a 28-check authenticated production journey with actual Neon responses and all seven tabs. Thirty OrderFlow account-screen accessibility/layout scans passed; the combined two-app count is 65. These are scoped automated checks, not full WCAG certification. [Native source proof](artifacts/production-2026-11-23/native/full-suite.source-proof.json) · [Cloud proof](artifacts/production-2026-11-23/cloud/summary.json).
-
-**Historical v0.1.1 review:** 135 native Windows/PostgreSQL tests, 89 independent fixture checks, 17 real crash-recovery checks, and a 23-table restore/14-event replay passed at that checkpoint. The old video and [source-bound review](docs/REVIEW-2026-11-23.md) retain that scope. Current Linux/container and hosted evidence is tracked separately. The v1 benchmark remains `not_verified`; the separately completed v2 full matrix is documented in [analysis/README.md](analysis/README.md), never a relabeling of v1.
+[Open the workbench](https://orderflow-hazel.vercel.app) · [Deployment and access](docs/PRODUCTION.md) · [Map a merchant export](docs/CUSTOMER_MAPPING.md) · [Benchmark results](analysis/README.md)
 
 ## Architecture
 

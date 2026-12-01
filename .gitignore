@@ -11,6 +11,7 @@ __pycache__/
 *.pid
 node_modules/
 dashboard/dist/
+*.tsbuildinfo
 warehouse/target/
 warehouse/logs/
 work/
