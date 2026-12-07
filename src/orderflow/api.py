@@ -308,6 +308,27 @@ def latest_report(p: Principal = Depends(identity)):
     return read_latest_report(p.tenant_id)
 
 
+@app.get("/v1/integrations/databricks/publication/", include_in_schema=False)
+@app.get("/v1/integrations/databricks/publication", include_in_schema=False)
+def databricks_publication(request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)):
+    from .pipeline import read_latest_report
+    from .publication_export import PublicationExportError, project_publication
+
+    secret = os.environ.get("ODF_DATABRICKS_EXPORT_TOKEN", "")
+    tenant = os.environ.get("ODF_DATABRICKS_EXPORT_TENANT", "")
+    if (len(secret) < 32 or not secret.isascii() or tenant not in Settings.from_env().worker_tenants
+            or len(request.headers.getlist("authorization")) != 1 or credentials is None
+            or not hmac.compare_digest(credentials.credentials.encode(), secret.encode())):
+        raise AuthError()
+    if request.query_params or "x-tenant-id" in request.headers:
+        raise service.DomainError(400, "invalid_export_request", "The export accepts no tenant or query parameters.")
+    try:
+        publication = project_publication(read_latest_report(tenant), tenant)
+    except PublicationExportError:
+        raise service.DomainError(409, "publication_unavailable", "No complete, verified publication is available.") from None
+    return {"publication": publication}
+
+
 @app.get("/v1/inventory/latest")
 def latest_inventory(source_id: UUID | None = None, p: Principal = Depends(identity)):
     from .pipeline import read_inventory_latest
@@ -395,4 +416,12 @@ def lakehouse_evidence():
     evidence = dist / "lakehouse/acceptance.json"
     if not evidence.is_file():
         raise service.DomainError(404, "not_found", "The replay evidence is unavailable.")
+    return FileResponse(evidence, media_type="application/json")
+
+
+@app.get("/lakehouse/publication.json", include_in_schema=False)
+def lakehouse_publication_receipt():
+    evidence = dist / "lakehouse/publication.json"
+    if not evidence.is_file():
+        raise service.DomainError(404, "not_found", "The publication receipt is unavailable.")
     return FileResponse(evidence, media_type="application/json")

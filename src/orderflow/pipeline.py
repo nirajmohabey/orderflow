@@ -413,7 +413,7 @@ def run_daily(tenant_id, source_id, start, end, oracle_path, *, store=None, test
 def read_latest_report(tenant_id):
     with tenant_transaction(tenant_id, role="viewer") as conn:
         p={"t":str(tenant_id)}
-        last = conn.execute(text("""SELECT p.run_id,p.interval_start,p.interval_end,p.published_at,r.source_id,c.report_payload
+        last = conn.execute(text("""SELECT p.run_id,p.generation,p.interval_start,p.interval_end,p.published_at,r.source_id,c.report_payload
             FROM orderflow.report_publications p JOIN orderflow.report_candidates c USING(tenant_id,run_id)
             JOIN orderflow.ingestion_runs r USING(tenant_id,run_id) WHERE p.tenant_id=:t AND p.report_key='daily'"""), p).mappings().one_or_none()
         attempt=conn.execute(text("""SELECT r.run_id,r.status,r.interval_start,r.interval_end,r.started_at,r.finished_at,r.failure_code
@@ -434,7 +434,7 @@ def read_latest_report(tenant_id):
         now=datetime.now(timezone.utc)
         failed_newer=latest and latest["status"]!='succeeded' and (last is None or latest["interval_end"]>=last["interval_end"])
         stale=last is None or bool(failed_newer) or now-last["interval_end"]>timedelta(days=1)
-        good=({**dict(last["report_payload"]),**{key:last[key] for key in ["run_id","source_id","interval_start","interval_end","published_at"]}} if last else None)
+        good=({**dict(last["report_payload"]),**{key:last[key] for key in ["run_id","source_id","generation","interval_start","interval_end","published_at"]}} if last else None)
     return primitive({"has_success":last is not None,"stale":stale,"observed_at":now,"last_good":good,"latest_attempt":latest})
 
 

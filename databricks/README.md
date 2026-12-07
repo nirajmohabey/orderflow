@@ -1,21 +1,50 @@
-# OrderFlow lakehouse replay
+# OrderFlow on Databricks
 
-OrderFlow replays synthetic product and order events from two retailers into Delta tables. Order O2 arrives at version 3 with a value of $50, then at version 2 with a value of $45. Both revisions are retained. Only the $50 version contributes to the latest order value. [Public replay report](https://orderflow-hazel.vercel.app/lakehouse) · [Machine-readable results](https://orderflow-hazel.vercel.app/lakehouse/acceptance.json)
+The existing OrderFlow pipeline sends a tenant’s last successfully published PostgreSQL and dbt report to a Databricks job. The job reconciles order count, total and currency, then saves the complete order snapshot with its source, run ID and PostgreSQL manifest hash in managed Delta storage. [Public project](https://orderflow-hazel.vercel.app/lakehouse)
 
 ## Run in Databricks Free Edition
 
-Choose a personal Free Edition workspace. It includes quota-limited serverless compute and default storage with no card or trial. The demo uses synthetic fixtures, a single on-demand task and Unity Catalog managed Delta tables. Viewing the public report never starts a job. [Free Edition signup](https://docs.databricks.com/aws/en/getting-started/free-edition) · [Quotas](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations)
+Choose a personal Free Edition workspace. It includes quota-limited serverless compute and default storage with no card or trial. OrderFlow uses a single on-demand job. Viewing the public report never starts a job. [Free Edition signup](https://docs.databricks.com/aws/en/getting-started/free-edition) · [Quotas](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations)
 
-Download and extract the [Databricks project](https://github.com/nirajmohabey/orderflow/releases/download/lakehouse-v1/OrderFlow-Databricks.zip), or clone the repository. Open a shell in the directory containing `databricks.yml`. With the [Databricks CLI](https://docs.databricks.com/aws/en/dev-tools/cli/install) installed, substitute your Free Edition workspace URL for the example host and sign in through the browser.
+Clone the [OrderFlow repository](https://github.com/nirajmohabey/orderflow) and install its Python dependencies. Open a shell in the directory containing `databricks.yml`. With the [Databricks CLI](https://docs.databricks.com/aws/en/dev-tools/cli/install) installed, substitute your Free Edition workspace URL for the example host and sign in through the browser.
 
 ```sh
 databricks auth login --host https://YOUR-WORKSPACE.cloud.databricks.com --profile orderflow-free
 databricks bundle validate -t free -p orderflow-free
 databricks bundle deploy -t free -p orderflow-free
-databricks bundle run -t free -p orderflow-free orderflow_replay
+databricks bundle sync --full -t free -p orderflow-free
+databricks bundle summary -t free -p orderflow-free
 ```
 
-The bundle defaults to the `workspace` catalog. If your permitted catalog has a different name, pass `--var catalog=YOUR_CATALOG` to the bundle commands. The job creates the dedicated schema `orderflow_lakehouse`. It requires permission to create the schema and its tables. Use that schema exclusively for this sample. A second run with the same fixtures should leave the three Delta table versions unchanged.
+The full sync uploads the current notebook even when extracted release files keep their original archive timestamps.
+
+The bundle defaults to the `workspace` catalog. To select another catalog, pass `--var catalog=YOUR_CATALOG` to the bundle commands. The job needs permission to create the `orderflow_lakehouse` schema, tables and views. Use the job ID from the bundle summary and a tenant with a published report. With OrderFlow’s database connection configured, run the following command from the repository’s Python environment.
+
+```sh
+python scripts/pipeline.py sync-databricks --tenant TENANT_UUID --job-id JOB_ID --profile orderflow-free
+```
+
+For the hosted application, set a high-entropy `ODF_DATABRICKS_EXPORT_TOKEN` and its bound `ODF_DATABRICKS_EXPORT_TENANT` on the OrderFlow server. That tenant must be one of its configured worker tenants. Supply the same export token through the operator’s local environment and use the existing hosted application as the source:
+
+```sh
+python scripts/pipeline.py sync-databricks --orderflow-url https://orderflow-hazel.vercel.app --tenant TENANT_UUID --job-id JOB_ID --profile orderflow-free
+```
+
+The application checks the original manifest and returns only order facts and publication metadata. The operator command starts the job and checks its Delta readback against that snapshot. A viewer can use their own `ODF_ACCESS_TOKEN` with the same command when the export token is unset. Job parameters include the order facts and are visible to authorized workspace job viewers. A truncated order preview or a complete request over 8 KiB fails before submission. Scheduled sync is disabled.
+
+| Table or view | Contents |
+|---|---|
+| `report_publications` | Immutable snapshots by tenant and OrderFlow run, including zero-order reports |
+| `latest_report_publications` | The current snapshot for each tenant, ordered by report interval end and PostgreSQL generation |
+| `published_order_facts` | Current order rows, including source run and manifest hash |
+
+## Run the regression replay
+
+The same Databricks job also supports an explicit fixture run. Order O2 arrives at version 3 with a value of $50, then at version 2 with a value of $45. Both revisions are retained. Only the $50 version contributes to the latest order value. [Replay evidence](https://orderflow-hazel.vercel.app/lakehouse/acceptance.json)
+
+```sh
+databricks bundle run -t free -p orderflow-free --params mode=fixture orderflow_replay
+```
 
 | Table | What one row represents |
 |---|---|

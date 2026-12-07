@@ -30,12 +30,35 @@ try {
       if (url.protocol === "https:") {
         await page.goto(origin);
         await page
-          .getByRole("link", { name: "View the public lakehouse replay" })
+          .getByRole("link", { name: "View the Databricks publication" })
           .click();
       } else {
         assert.equal((await page.goto(origin + "/lakehouse")).status(), 200);
       }
       assert.equal(new URL(page.url()).pathname, "/lakehouse");
+      const receiptLink = page.getByRole("link", {
+        name: "Inspect the recorded receipt",
+      });
+      await receiptLink.waitFor();
+      const receipt = await (
+        await context.request.get(
+          new URL(await receiptLink.getAttribute("href"), origin).href,
+        )
+      ).json();
+      const publication = page.getByRole("region", {
+        name: "Verified application publication",
+      });
+      assert.ok(
+        (await publication.innerText()).includes(receipt.orderflow_run_id),
+      );
+      assert.ok(
+        (await publication.innerText()).includes(receipt.databricks_run_id),
+      );
+      assert.match(receipt.publication_sha256, /^[0-9a-f]{64}$/);
+      assert.equal(receipt.result, "SUCCESS");
+      await page
+        .getByText("Inspect the two-retailer regression replay")
+        .click();
       await page.getByRole("heading", { name: "Published orders" }).waitFor();
       assert.match(
         await page.getByRole("row", { name: /Demo retailer/ }).innerText(),
@@ -77,7 +100,7 @@ try {
         const [file] = await Promise.all([
           page.waitForEvent("download"),
           page
-            .getByRole("link", { name: "Download Databricks project" })
+            .getByRole("link", { name: "Download the OrderFlow job" })
             .click(),
         ]);
         assert.equal(file.suggestedFilename(), "OrderFlow-Databricks.zip");
