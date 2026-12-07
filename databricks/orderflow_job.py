@@ -21,4 +21,6 @@ from lakehouse import run
 namespace = dbutils.widgets.get("catalog") + ".orderflow_lakehouse"
 result = run(spark, namespace, root / "fixtures")
 display(spark.table(f"{namespace}.gold_order_facts").orderBy("tenant_id", "entity_id"))
-print(json.dumps(result, indent=2))
+summary = {key: result[key] for key in
+           ("arrivals", "bronze_events", "revision_count", "quarantine_count", "tenant_totals")}
+dbutils.notebook.exit(json.dumps(summary))

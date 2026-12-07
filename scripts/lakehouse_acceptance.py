@@ -76,7 +76,7 @@ def publish_reviewed_revision(spark, stage, previous_version, previous_orders):
     require(latest == previous_version + 1, "Validated v4 did not make exactly one new Delta commit")
     actual = [row.asDict() for row in spark.table(gold).orderBy("tenant_id", "entity_id").collect()]
     require(actual == expected["current_orders"], "Validated v4 was not published to the existing gold table")
-    prior = spark.sql(f"SELECT * FROM {gold} VERSION AS OF {previous_version} ORDER BY tenant_id, entity_id")
+    prior = spark.read.option("versionAsOf", previous_version).table(gold).orderBy("tenant_id", "entity_id")
     require([row.asDict() for row in prior.collect()] == previous_orders, "Gold table lost its prior validated version")
     print(f"Verified synthetic v4 gold publication at Delta version {latest} and time travel to {previous_version}")
 
