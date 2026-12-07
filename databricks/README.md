@@ -40,6 +40,8 @@ GROUP BY reason_code;
 
 ## How publication is checked
 
+The [recorded Free Edition runs](https://github.com/nirajmohabey/orderflow/blob/lakehouse-v1/artifacts/lakehouse/free-edition.json) include the JSON returned by the serverless notebook and the three managed Delta table names confirmed through Unity Catalog. The public report can be opened when the workspace is idle.
+
 The local and managed job use the same `lakehouse.py` code. A fixed-order batch of at most 1,000 synthetic arrivals keeps each replay inspectable. The job compares current orders, accepted revisions, quarantine reasons and per-tenant totals against `reference.json` before replacing the gold table in a single Delta transaction. The checked-in reference is produced using OrderFlow’s PostgreSQL worker and dbt tests. CI rebuilds that reference, interrupts the pipeline after bronze, resumes it, runs it again, and challenges the publication gate.
 
 The [GitHub repository](https://github.com/nirajmohabey/orderflow) contains the Docker and GitHub Actions setup for running the full cross-engine verification. The smaller downloadable project contains everything the Free Edition notebook needs.

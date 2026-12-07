@@ -10,6 +10,8 @@ OrderFlow follows a retailer’s orders and product updates from incoming events
 
 The same Spark pipeline runs in Docker and as an on-demand Databricks Free Edition notebook job. CI regenerates the independent reference with the existing PostgreSQL worker and dbt checks. [Download the Databricks project](https://github.com/nirajmohabey/orderflow/releases/download/lakehouse-v1/OrderFlow-Databricks.zip) · [Run and inspect the job](databricks/README.md)
 
+On December 7, 2026, the managed job returned the same two retailer totals as Docker. Unity Catalog reported three managed Delta tables. The [Free Edition run evidence](artifacts/lakehouse/free-edition.json) records the notebook outputs and hashes of the deployed transformation and reference.
+
 ## Architecture
 
 ```mermaid

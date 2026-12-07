@@ -106,7 +106,14 @@ function Results({ report }: { report: Replay }) {
       <footer className="runtime">
         <h2>Execution record</h2>
         <p>
-          {report.runtime.location} · Spark {report.runtime.spark} · Delta Lake{" "}
+          Two serverless runs in Databricks Free Edition returned identical
+          order totals. Unity Catalog holds three managed Delta tables.{" "}
+          <a href={repo + "/blob/main/artifacts/lakehouse/free-edition.json"}>
+            Inspect the managed notebook results
+          </a>
+        </p>
+        <p>
+          Docker verification · Spark {report.runtime.spark} · Delta Lake{" "}
           {report.runtime.delta} · PostgreSQL {report.runtime.postgres} · dbt{" "}
           {report.runtime.dbt}
         </p>
