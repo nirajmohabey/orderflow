@@ -380,3 +380,19 @@ def dashboard():
     if not (dist / "index.html").is_file():
         raise service.DomainError(503, "dashboard_not_built", "Build the dashboard before opening the workbench.")
     return FileResponse(dist / "index.html", media_type="text/html")
+
+
+@app.get("/lakehouse", include_in_schema=False)
+def lakehouse_report():
+    page = dist / "lakehouse/index.html"
+    if not page.is_file():
+        raise service.DomainError(503, "dashboard_not_built", "Build the dashboard before opening the replay report.")
+    return FileResponse(page, media_type="text/html")
+
+
+@app.get("/lakehouse/acceptance.json", include_in_schema=False)
+def lakehouse_evidence():
+    evidence = dist / "lakehouse/acceptance.json"
+    if not evidence.is_file():
+        raise service.DomainError(404, "not_found", "The replay evidence is unavailable.")
+    return FileResponse(evidence, media_type="application/json")

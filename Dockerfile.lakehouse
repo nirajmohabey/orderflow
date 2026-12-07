@@ -1,0 +1,22 @@
+# syntax=docker/dockerfile:1.7
+FROM python:3.12.14-slim-trixie
+RUN apt-get update && apt-get install -y --no-install-recommends openjdk-21-jre-headless && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/src \
+    SPARK_LOCAL_IP=127.0.0.1 ODF_DBT_EXECUTABLE=/usr/local/bin/dbt DBT_SEND_ANONYMOUS_USAGE_STATS=false
+COPY requirements.lock infra/requirements-lakehouse.lock ./
+RUN python -m pip install --no-cache-dir --require-hashes -r requirements.lock \
+    && python -m pip install --no-cache-dir --no-deps --require-hashes -r requirements-lakehouse.lock \
+    && python -m pip check
+# Bundle the JVM dependencies at build time. The replay can use an internal network.
+ADD --chmod=0444 --checksum=sha256:a1e76860b19fe1e6b205a4ea7a9099a2f9575d39bb71d49b3e679b299d0efb91 https://repo.maven.apache.org/maven2/io/delta/delta-spark_2.13/4.0.1/delta-spark_2.13-4.0.1.jar /usr/local/lib/python3.12/site-packages/pyspark/jars/delta-spark_2.13-4.0.1.jar
+ADD --chmod=0444 --checksum=sha256:ecc42c5aaa51c423312d9e4e48aa4a12b34740bf2c37de0e8f279277ec3d12e4 https://repo.maven.apache.org/maven2/io/delta/delta-storage/4.0.1/delta-storage-4.0.1.jar /usr/local/lib/python3.12/site-packages/pyspark/jars/delta-storage-4.0.1.jar
+COPY src/ src/
+COPY fixtures/ fixtures/
+COPY migrations/ migrations/
+COPY warehouse/ warehouse/
+COPY databricks/ databricks/
+COPY scripts/ci_setup.py scripts/populate_demo.py scripts/lakehouse_postgres.py scripts/lakehouse_acceptance.py scripts/
+RUN useradd --uid 10001 --create-home replay && mkdir artifacts && chown replay:replay /app /app/artifacts
+USER replay
+CMD ["sh", "-ec", "python scripts/ci_setup.py && exec python scripts/lakehouse_acceptance.py --output /tmp/orderflow-evidence/acceptance.json"]

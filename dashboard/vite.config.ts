@@ -10,5 +10,9 @@ export default defineConfig({
       "/health": "http://127.0.0.1:8010",
     },
   },
-  build: { outDir: "dist", sourcemap: false },
+  build: {
+    outDir: "dist",
+    sourcemap: false,
+    rolldownOptions: { input: ["index.html", "lakehouse/index.html"] },
+  },
 });

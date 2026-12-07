@@ -671,6 +671,9 @@ export default function App() {
                   Inspect the current state, trace every revision, and review
                   quality outcomes within your verified tenant.
                 </p>
+                <a href="/lakehouse" className="button">
+                  View the public lakehouse replay
+                </a>
                 {connecting && (
                   <div className="loading" role="status">
                     <span className="spinner" />

@@ -1,0 +1,127 @@
+"""Run the bundled Databricks transformation on real local Delta tables and verify publication."""
+import argparse
+import json
+import shutil
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from pyspark.sql import SparkSession
+
+from lakehouse_postgres import ROOT, build_reference
+
+sys.path.insert(0, str(ROOT / "databricks"))
+from lakehouse import check_reference, run
+
+NAMESPACE = "orderflow_replay"
+TABLES = ("bronze_events", "silver_decisions", "gold_order_facts")
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def table_versions(spark):
+    return {
+        name: spark.sql(f"DESCRIBE HISTORY {NAMESPACE}.{name}").select("version").first().version
+        for name in TABLES
+    }
+
+
+def reject_unreconciled_revision(spark, stage):
+    # Advance an actual candidate past the last good $50 O2 without changing the independent oracle.
+    fixture_dir = stage / "fixtures"
+    shutil.copytree(ROOT / "fixtures", fixture_dir)
+    job_dir = stage / "databricks"
+    job_dir.mkdir()
+    shutil.copy(ROOT / "databricks/reference.json", job_dir)
+    suffix = ROOT / "databricks/late_orders.jsonl"
+    arrivals = suffix.read_text().splitlines()
+    extra = json.loads(arrivals[0])
+    extra["envelope"].update(source_event_id="order-2-v4-unreconciled", entity_version=4,
+                             effective_at="2026-11-06T12:00:00Z", occurred_at="2026-11-06T12:00:00Z")
+    extra["envelope"]["payload"]["total_minor"] = 9900
+    (job_dir / suffix.name).write_text("\n".join([*arrivals, json.dumps(extra)]) + "\n", encoding="utf-8")
+    try:
+        run(spark, NAMESPACE, fixture_dir)
+    except ValueError as error:
+        if "PostgreSQL/dbt reconciliation failed" not in str(error):
+            raise
+    else:
+        raise RuntimeError("Published an unreconciled higher order revision")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--verify", type=Path, help="Require the reviewed public evidence to match this independent rerun")
+    args = parser.parse_args()
+    start = time.monotonic()
+    reference, database = build_reference()
+    check_reference(reference, json.loads((ROOT / "databricks/reference.json").read_text()))
+    with tempfile.TemporaryDirectory(prefix="orderflow-delta-") as temporary:
+        stage = Path(temporary)
+        spark = (SparkSession.builder.master("local[2]").appName("OrderFlow fixture reconciliation")
+                 .config("spark.ui.enabled", "false")
+                 .config("spark.sql.session.timeZone", "UTC")
+                 .config("spark.sql.shuffle.partitions", "2")
+                 .config("spark.databricks.delta.snapshotPartitions", "2")
+                 .config("spark.sql.warehouse.dir", (stage / "warehouse").as_uri())
+                 .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
+                 .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog")
+                 .getOrCreate())
+        try:
+            spark.sparkContext.setLogLevel("WARN")
+            fixtures = ROOT / "fixtures"
+            class InterruptedReplay(Exception):
+                pass
+
+            def interrupt():
+                raise InterruptedReplay
+
+            try:
+                run(spark, NAMESPACE, fixtures, after_bronze=interrupt)
+            except InterruptedReplay:
+                require(spark.table(NAMESPACE + ".bronze_events").count() == 16, "Missing durable bronze rows after interruption")
+                require(not spark.catalog.tableExists(NAMESPACE + ".gold_order_facts"), "Published before resuming")
+            else:
+                raise RuntimeError("Interruption injection never executed")
+
+            def check_fresh(result):
+                check_reference(result, reference)
+
+            result = run(spark, NAMESPACE, fixtures, before_publish=check_fresh)
+            versions = table_versions(spark)
+            published = [row.asDict() for row in spark.table(NAMESPACE + ".gold_order_facts").orderBy("tenant_id","entity_id").collect()]
+            require(published == result["current_orders"], "Published Delta rows differ from the validated candidate")
+            replay = run(spark, NAMESPACE, fixtures, before_publish=check_fresh)
+            require(result == replay and table_versions(spark) == versions, "Duplicate replay changed Delta state")
+            reject_unreconciled_revision(spark, stage)
+            after = table_versions(spark)
+            rows = [row.asDict() for row in spark.table(NAMESPACE + ".gold_order_facts").orderBy("tenant_id","entity_id").collect()]
+            require(after["silver_decisions"] > versions["silver_decisions"], "Fault failed to stage a different candidate")
+            require(rows == published and after["gold_order_facts"] == versions["gold_order_facts"],
+                    "Failed reconciliation replaced the last good publication")
+            from importlib.metadata import version
+            report = {
+                "schema_version": 1,
+                "runtime": {"location": "Local Spark and PostgreSQL", "spark": spark.version,
+                            "delta": version("delta-spark"), "postgres": database["postgres"], "dbt": database["dbt"]},
+                **{key: result[key] for key in ("arrivals","bronze_events","revision_count","quarantine_count","tenant_totals")},
+                "dbt_tests_by_tenant": database["dbt_tests_by_tenant"],
+                "checks": {"postgres_parity": True, "dbt_passed": True, "replay_no_new_effects": True,
+                           "resumed_after_bronze": True, "last_good_preserved": True},
+            }
+        finally:
+            spark.stop()
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if args.verify:
+        require(json.loads(args.verify.read_text()) == report, "Reviewed public evidence differs from current run")
+    print(json.dumps({"passed": True, "elapsed_seconds": round(time.monotonic()-start, 2), **report}))
+
+
+if __name__ == "__main__":
+    main()

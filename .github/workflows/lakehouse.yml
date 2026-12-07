@@ -1,0 +1,42 @@
+name: Databricks lakehouse acceptance
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lakehouse-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  delta-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - name: Generate local fixture credentials
+        run: python3 scripts/docker_env.py
+      - name: Reconcile local Delta transactions with fresh PostgreSQL and dbt
+        run: docker compose --env-file .env.docker -f compose.lakehouse.yml up --build --abort-on-container-exit --exit-code-from acceptance
+      - name: Collect and compare observed evidence
+        run: |
+          mkdir -p artifacts/ci/lakehouse
+          docker compose --env-file .env.docker -f compose.lakehouse.yml cp acceptance:/tmp/orderflow-evidence/acceptance.json artifacts/ci/lakehouse/acceptance.json
+          if test -f dashboard/public/lakehouse/acceptance.json; then
+            diff -u <(jq -S . dashboard/public/lakehouse/acceptance.json) <(jq -S . artifacts/ci/lakehouse/acceptance.json)
+          fi
+      - name: Preserve actual run evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: orderflow-lakehouse-acceptance
+          path: artifacts/ci/lakehouse/acceptance.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Stop the dedicated ephemeral fixture
+        if: always()
+        run: docker compose --env-file .env.docker -f compose.lakehouse.yml down

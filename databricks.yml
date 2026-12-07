@@ -1,0 +1,37 @@
+bundle:
+  name: orderflow-lakehouse
+
+sync:
+  paths:
+    - databricks
+    - fixtures
+    - src/orderflow
+
+variables:
+  catalog:
+    description: Unity Catalog catalog where you can create the dedicated OrderFlow schema.
+    default: workspace
+
+targets:
+  free:
+    default: true
+
+resources:
+  jobs:
+    orderflow_replay:
+      name: OrderFlow — reconcile a synthetic order replay
+      description: On-demand, single-writer Delta replay against a frozen PostgreSQL and dbt reference.
+      max_concurrent_runs: 1
+      timeout_seconds: 1200
+      environments:
+        - environment_key: serverless
+          spec:
+            environment_version: "4"
+      tasks:
+        - task_key: reconcile_and_publish
+          environment_key: serverless
+          notebook_task:
+            notebook_path: ./databricks/orderflow_job.py
+            base_parameters:
+              catalog: ${var.catalog}
+              files_root: ${workspace.file_path}
