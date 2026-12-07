@@ -27,9 +27,9 @@ jobs:
         run: |
           mkdir -p artifacts/ci/lakehouse
           docker compose --env-file .env.docker -f compose.lakehouse.yml cp acceptance:/tmp/orderflow-evidence/acceptance.json artifacts/ci/lakehouse/acceptance.json
-          if test -f dashboard/public/lakehouse/acceptance.json; then
-            diff -u <(jq -S . dashboard/public/lakehouse/acceptance.json) <(jq -S . artifacts/ci/lakehouse/acceptance.json)
-          fi
+          jq -S . dashboard/public/lakehouse/acceptance.json > "$RUNNER_TEMP/expected-lakehouse.json"
+          jq -S . artifacts/ci/lakehouse/acceptance.json > "$RUNNER_TEMP/observed-lakehouse.json"
+          diff -u "$RUNNER_TEMP/expected-lakehouse.json" "$RUNNER_TEMP/observed-lakehouse.json"
       - name: Preserve actual run evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -40,3 +40,30 @@ jobs:
       - name: Stop the dedicated ephemeral fixture
         if: always()
         run: docker compose --env-file .env.docker -f compose.lakehouse.yml down
+
+  workspace-bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: {python-version: '3.12.14'}
+      - name: Check the downloadable project against the Databricks CLI schema
+        shell: bash
+        run: |
+          cli_dir="$RUNNER_TEMP/orderflow-cli"
+          mkdir -p "$cli_dir"
+          curl -fsSL --retry 3 https://github.com/databricks/cli/releases/download/v1.30.0/databricks_cli_1.30.0_linux_amd64.zip -o "$cli_dir/cli.zip"
+          echo "ce4f36656f5089b264516db962f43c8eac2430a0fa921e0deb10dbd9a46181ce  $cli_dir/cli.zip" | sha256sum -c -
+          unzip -q "$cli_dir/cli.zip" databricks -d "$cli_dir"
+          "$cli_dir/databricks" bundle schema > "$cli_dir/schema.json"
+          python -m pip install --require-hashes -r requirements.lock
+          python scripts/package_lakehouse.py artifacts/ci/OrderFlow-Databricks.zip
+          python scripts/check_lakehouse_bundle.py artifacts/ci/OrderFlow-Databricks.zip "$cli_dir/schema.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: orderflow-databricks-project
+          path: artifacts/ci/OrderFlow-Databricks.zip
+          if-no-files-found: error
+          retention-days: 7

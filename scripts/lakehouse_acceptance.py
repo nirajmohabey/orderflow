@@ -53,6 +53,34 @@ def reject_unreconciled_revision(spark, stage):
         raise RuntimeError("Published an unreconciled higher order revision")
 
 
+def publish_reviewed_revision(spark, stage, previous_version, previous_orders):
+    # Hand-specified v4 expectations extend the PostgreSQL baseline only for this
+    # isolated time-travel test. The public PostgreSQL reference stays unchanged.
+    reference_path = stage / "databricks/reference.json"
+    expected = json.loads(reference_path.read_text(encoding="utf-8"))
+    old_revision = next(row for row in expected["revisions"] if row["source_event_id"] == "order-2-v3")
+    expected["revisions"].append({
+        **old_revision, "entity_version": 4, "source_event_id": "order-2-v4-unreconciled",
+        "effective_at": "2026-11-06T12:00:00Z", "payload": {**old_revision["payload"], "total_minor": 9900},
+    })
+    tenant = old_revision["tenant_id"]
+    order = next(o for o in expected["current_orders"] if o["tenant_id"] == tenant and o["entity_id"] == "O2")
+    order.update(entity_version=4, total_minor=9900)
+    total = next(t for t in expected["tenant_totals"] if t["tenant_id"] == tenant)
+    total["total_minor"] = 12900
+    reference_path.write_text(json.dumps(expected), encoding="utf-8")
+
+    run(spark, NAMESPACE, stage / "fixtures")
+    gold = NAMESPACE + ".gold_order_facts"
+    latest = spark.sql(f"DESCRIBE HISTORY {gold}").select("version").first().version
+    require(latest == previous_version + 1, "Validated v4 did not make exactly one new Delta commit")
+    actual = [row.asDict() for row in spark.table(gold).orderBy("tenant_id", "entity_id").collect()]
+    require(actual == expected["current_orders"], "Validated v4 was not published to the existing gold table")
+    prior = spark.sql(f"SELECT * FROM {gold} VERSION AS OF {previous_version} ORDER BY tenant_id, entity_id")
+    require([row.asDict() for row in prior.collect()] == previous_orders, "Gold table lost its prior validated version")
+    print(f"Verified synthetic v4 gold publication at Delta version {latest} and time travel to {previous_version}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
@@ -104,6 +132,7 @@ def main():
             require(after["silver_decisions"] > versions["silver_decisions"], "Fault failed to stage a different candidate")
             require(rows == published and after["gold_order_facts"] == versions["gold_order_facts"],
                     "Failed reconciliation replaced the last good publication")
+            publish_reviewed_revision(spark, stage, versions["gold_order_facts"], published)
             from importlib.metadata import version
             report = {
                 "schema_version": 1,

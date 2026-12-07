@@ -172,6 +172,10 @@ def run(spark, namespace, fixtures: Path, *, after_bronze=None, before_publish=N
     existing = None
     if spark.catalog.tableExists(gold):
         existing = [r.asDict() for r in spark.table(gold).orderBy("tenant_id", "entity_id").collect()]
-    if existing != orders:
-        candidate.write.format("delta").mode("overwrite").saveAsTable(gold)
+    if existing is None:
+        candidate.write.format("delta").saveAsTable(gold)
+    elif existing != orders:
+        # Replace the contents in one Delta transaction; retain the same table
+        # and its history across consecutive validated releases.
+        candidate.write.mode("overwrite").insertInto(gold)
     return result

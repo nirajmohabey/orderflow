@@ -43,3 +43,14 @@ GROUP BY reason_code;
 The local and managed job use the same `lakehouse.py` code. A fixed-order batch of at most 1,000 synthetic arrivals keeps each replay inspectable. The job compares current orders, accepted revisions, quarantine reasons and per-tenant totals against `reference.json` before replacing the gold table in a single Delta transaction. The checked-in reference is produced using OrderFlow’s PostgreSQL worker and dbt tests. CI rebuilds that reference, interrupts the pipeline after bronze, resumes it, runs it again, and challenges the publication gate.
 
 The [GitHub repository](https://github.com/nirajmohabey/orderflow) contains the Docker and GitHub Actions setup for running the full cross-engine verification. The smaller downloadable project contains everything the Free Edition notebook needs.
+
+From the full repository, run the following commands to reproduce the evidence. The Compose project creates an isolated PostgreSQL fixture in memory. Docker builds the Spark image once and the replay processes the bundled files locally.
+
+```sh
+python scripts/docker_env.py
+docker compose --env-file .env.docker -f compose.lakehouse.yml up --build --abort-on-container-exit --exit-code-from acceptance
+docker compose --env-file .env.docker -f compose.lakehouse.yml cp acceptance:/tmp/orderflow-evidence/acceptance.json ./lakehouse-acceptance.json
+docker compose --env-file .env.docker -f compose.lakehouse.yml down
+```
+
+In the evidence JSON, `arrivals` counts all 16 bronze deliveries. The `bronze_events` metric counts 13 distinct source identities after deduplication.

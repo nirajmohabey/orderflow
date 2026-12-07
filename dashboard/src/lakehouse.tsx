@@ -77,11 +77,15 @@ function Results({ report }: { report: Replay }) {
             </tbody>
           </table>
           <details>
-            <summary>How to read the order value</summary>
+            <summary>Trace a late revision of order O2</summary>
             <p>
-              An order can arrive several times. Only its highest accepted
-              version contributes to the retailer’s total. A catalog revision
-              changes a product’s history and leaves order value alone.
+              Version 3 arrived with a value of $50. Version 2 arrived later
+              with a value of $45 and stayed in history. Order O2 contributes
+              $50 to the published total. Order O1 supplies the other $30.{" "}
+              <a href={repo + "/blob/main/databricks/late_orders.jsonl"}>
+                Inspect the two arrivals
+              </a>
+              .
             </p>
           </details>
         </section>
@@ -107,6 +111,10 @@ function Results({ report }: { report: Replay }) {
           {report.runtime.dbt}
         </p>
         <a href="/lakehouse/acceptance.json">Open the result JSON</a>
+        {" · "}
+        <a href={repo + "/actions/workflows/lakehouse.yml"}>
+          View Docker runs in GitHub Actions
+        </a>
       </footer>
     </>
   );
