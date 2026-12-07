@@ -672,7 +672,7 @@ export default function App() {
                   quality outcomes within your verified tenant.
                 </p>
                 <a href="/lakehouse" className="button">
-                  View the public lakehouse replay
+                  View the Databricks publication
                 </a>
                 {connecting && (
                   <div className="loading" role="status">
@@ -2105,8 +2105,10 @@ function ReportsPage() {
                         time(d.last_good.interval_end),
                       ],
                       [
-                        "Artifact storage",
-                        "Local artifacts · not a cloud export",
+                        "Databricks",
+                        <a href="/lakehouse">
+                          View the demo publication and run receipt
+                        </a>,
                       ],
                       [
                         "Manifest SHA-256",

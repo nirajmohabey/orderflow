@@ -4,13 +4,11 @@ OrderFlow follows a retailer’s orders and product updates from incoming events
 
 [Open the workbench](https://orderflow-hazel.vercel.app) · [Deployment and access](docs/PRODUCTION.md) · [Map a merchant export](docs/CUSTOMER_MAPPING.md) · [Benchmark results](analysis/README.md)
 
-## Databricks order replay
+## OrderFlow publications in Databricks
 
-[Open the public replay report](https://orderflow-hazel.vercel.app/lakehouse) to inspect a synthetic two-retailer batch without signing in. A late $45 order revision arrives after a $50 revision. Both belong in history, and the current order is worth $50. The job reconciles revisions, quarantine reasons, and current order values with PostgreSQL before publishing to Delta Lake. The public report serves the recorded execution results.
+OrderFlow sends its last successful dbt-checked publication to an on-demand Databricks Free Edition job. The operator command reads a single tenant’s report from the hosted application. The job reconciles its order rows and totals, writes the snapshot to a managed Delta table, then reads it back. The receipt ties the Databricks run to the original OrderFlow publication and its manifest hash. [Public run receipt](https://orderflow-hazel.vercel.app/lakehouse) · [Run the sync](databricks/README.md)
 
-The same Spark pipeline runs in Docker and as an on-demand Databricks Free Edition notebook job. CI regenerates the independent reference with the existing PostgreSQL worker and dbt checks. [Download the Databricks project](https://github.com/nirajmohabey/orderflow/releases/download/lakehouse-v1/OrderFlow-Databricks.zip) · [Run and inspect the job](databricks/README.md)
-
-On December 7, 2026, the managed job returned the same two retailer totals as Docker. Unity Catalog reported three managed Delta tables. The [Free Edition run evidence](artifacts/lakehouse/free-edition.json) records the notebook outputs and hashes of the deployed transformation and reference.
+The same job retains a fixed two-retailer replay for regression testing. Docker CI exercises late arrivals, duplicate events, interrupted processing and publication retries with Spark, PostgreSQL and dbt. [Fixture run evidence](artifacts/lakehouse/free-edition.json) · [Download the workspace bundle](https://github.com/nirajmohabey/orderflow/releases/download/lakehouse-v2/OrderFlow-Databricks.zip)
 
 ## Architecture
 
@@ -30,6 +28,9 @@ flowchart LR
     D -->|checks fail| F[Failed attempt; prior result retained]
     X[Inventory CSV] --> V[Independent reference comparison]
     P --> U[Protected FastAPI readers]
+    P --> E[Tenant-scoped publication export]
+    E --> J[On-demand Databricks job]
+    J --> T[Managed Delta publications and current orders]
     F --> U
     V --> U
     C --> U

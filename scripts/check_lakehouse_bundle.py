@@ -29,8 +29,14 @@ def verify(package: Path, schema_file: Path):
             raise ValueError("Job entry point must be a Databricks source notebook")
         if task.get("environment_key") != "serverless" or job.get("schedule") or job.get("trigger"):
             raise ValueError("The Free Edition replay must be on-demand and serverless")
+        parameters = {parameter["name"]: parameter["default"] for parameter in job["parameters"]}
+        if parameters != {"mode": "publication", "publication_json": ""} or job["max_concurrent_runs"] != 1:
+            raise ValueError("Expected the on-demand, single-writer OrderFlow publication job")
         sys.path[:0] = [str(root / "databricks"), str(root / "src")]
+        from publication import publish
         from lakehouse import _input
+        if not callable(publish):
+            raise ValueError("Missing the publication entry point")
         rows, tenants = _input(root / "fixtures")
         reference = json.loads((root / "databricks/reference.json").read_text(encoding="utf-8"))
         if len(rows) != 16 or len(tenants) != 2 or len(reference["revisions"]) != 11:

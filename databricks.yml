@@ -19,10 +19,15 @@ targets:
 resources:
   jobs:
     orderflow_replay:
-      name: OrderFlow — reconcile a synthetic order replay
-      description: On-demand, single-writer Delta replay against a frozen PostgreSQL and dbt reference.
+      name: OrderFlow — publish reconciled orders to Delta
+      description: On-demand publication of complete PostgreSQL and dbt order reports from OrderFlow.
       max_concurrent_runs: 1
       timeout_seconds: 1200
+      parameters:
+        - name: mode
+          default: publication
+        - name: publication_json
+          default: ""
       environments:
         - environment_key: serverless
           spec:

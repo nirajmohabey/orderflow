@@ -33,7 +33,12 @@ def main():
     for p in commands.choices.values():
         p.add_argument('--test-fail-after',choices=['after_raw_export','after_staged_manifest','after_dbt_run','after_dbt_test','before_pointer_commit','after_pointer_commit'])
         p.add_argument('--test-corrupt-total',action='store_true')
+    publication=commands.add_parser('sync-databricks',help='Send one last-good report to the deployed OrderFlow job and verify its Delta receipt')
+    from sync_publication import add_arguments, run_command
+    add_arguments(publication)
     args=parser.parse_args()
+    if args.operation=='sync-databricks':
+        return run_command(args)
     from orderflow import pipeline
     from orderflow.db import primitive
     if (args.test_fail_after or args.test_corrupt_total) and os.environ.get('ODF_APP_ENV')!='local':

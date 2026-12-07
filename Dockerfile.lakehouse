@@ -16,7 +16,7 @@ COPY fixtures/ fixtures/
 COPY migrations/ migrations/
 COPY warehouse/ warehouse/
 COPY databricks/ databricks/
-COPY scripts/ci_setup.py scripts/populate_demo.py scripts/lakehouse_postgres.py scripts/lakehouse_acceptance.py scripts/
+COPY scripts/ci_setup.py scripts/populate_demo.py scripts/lakehouse_postgres.py scripts/lakehouse_acceptance.py scripts/sync_publication.py scripts/
 RUN useradd --uid 10001 --create-home replay && mkdir artifacts && chown replay:replay /app /app/artifacts
 USER replay
 CMD ["sh", "-ec", "python scripts/ci_setup.py && exec python scripts/lakehouse_acceptance.py --output /tmp/orderflow-evidence/acceptance.json"]

@@ -1,4 +1,4 @@
-"""Package just the files needed to run the synthetic Databricks demonstration."""
+"""Package the OrderFlow Databricks job and its optional fixture replay."""
 import argparse
 import json
 from pathlib import Path
@@ -11,7 +11,7 @@ def build(output: Path):
     sequence = json.loads((ROOT / "fixtures/expected_state.json").read_text(encoding="utf-8"))["sequence"]
     files = [
         "LICENSE", "databricks.yml", "databricks/README.md", "databricks/orderflow_job.py",
-        "databricks/lakehouse.py", "databricks/reference.json", "databricks/late_orders.jsonl",
+        "databricks/lakehouse.py", "databricks/publication.py", "databricks/reference.json", "databricks/late_orders.jsonl",
         "fixtures/expected_state.json", "fixtures/seed_metadata.json",
         "src/orderflow/__init__.py", "src/orderflow/schemas.py",
         *(f"fixtures/{name}" for name in sequence),

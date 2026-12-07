@@ -1,6 +1,6 @@
 {
-  "reviewed_at": "2026-11-23T11:30:29.593234+00:00",
-  "scan_generated_at": "2026-11-23T11:30:24Z",
+  "reviewed_at": "2026-12-07T06:22:13.495938+00:00",
+  "scan_generated_at": "2026-12-07T06:20:46Z",
   "tools": {
     "bandit": "1.9.4",
     "ruff": "0.17.6"
@@ -8,7 +8,7 @@
   "scope": "Python runtime src, maintenance/verification scripts and Airflow DAG; all severities retained. Ruff additionally includes tests, limited to F821/F822/F823.",
   "bandit_severities": {
     "SEVERITY.HIGH": 0,
-    "SEVERITY.LOW": 45,
+    "SEVERITY.LOW": 47,
     "SEVERITY.MEDIUM": 11,
     "SEVERITY.UNDEFINED": 0
   },
@@ -17,9 +17,9 @@
     "B310": 1,
     "B311": 1,
     "B314": 1,
-    "B404": 13,
+    "B404": 14,
     "B405": 1,
-    "B603": 23,
+    "B603": 24,
     "B607": 6,
     "B608": 9
   },
@@ -28,8 +28,8 @@
       "signature": {
         "test_id": "B608",
         "path": "scripts/recovery_check.py",
-        "line": 45,
-        "snippet_sha256": "b3a25326dea1d6ab7842b1bebdb4d9bb7770feaf90a34ad70426bf6e9c803a76"
+        "line": 46,
+        "snippet_sha256": "380799fd772c8bed0ccb34f4bc1968ffc92db7b197feff3ae7a1b13ad891c8e3"
       },
       "scanner_message": "Possible SQL injection vector through string-based query construction.",
       "disposition": "reviewed bounded call site; retained without suppression",
@@ -39,8 +39,8 @@
       "signature": {
         "test_id": "B608",
         "path": "scripts/recovery_check.py",
-        "line": 72,
-        "snippet_sha256": "1397ec3c2374a52d58d1b669721b7afdbff71dc1cfdf5916e254abe082a89980"
+        "line": 73,
+        "snippet_sha256": "bd19fbc768bcabaeddc015d8c65205604c67baf3d813c7678a076664ecaeaaac"
       },
       "scanner_message": "Possible SQL injection vector through string-based query construction.",
       "disposition": "reviewed bounded call site; retained without suppression",
@@ -50,8 +50,8 @@
       "signature": {
         "test_id": "B314",
         "path": "scripts/run_tests.py",
-        "line": 83,
-        "snippet_sha256": "d8a0a6e4050e4d629d02777f5dff7f5e1dc86548f95d33f84d30fcbc10c55ed8"
+        "line": 82,
+        "snippet_sha256": "b25f0056fba6eba47d7ee4a22c63574084273029315f703f76494f417c4199a0"
       },
       "scanner_message": "Using xml.etree.ElementTree.parse to parse untrusted XML data is known to be vulnerable to XML attacks. Replace xml.etree.ElementTree.parse with its defusedxml equivalent function or make sure defusedxml.defuse_stdlib() is called",
       "disposition": "reviewed bounded call site; retained without suppression",
@@ -72,52 +72,52 @@
       "signature": {
         "test_id": "B608",
         "path": "src/orderflow/pipeline.py",
-        "line": 217,
-        "snippet_sha256": "7dabe836acea0ddb1581e2d3705386049b7ff187d030ba43b9bb052c1b8468da"
+        "line": 242,
+        "snippet_sha256": "df486fc625a6dc2239188c33ae1ea39eed9bf540dcd300a93776e36f3f4033da"
       },
       "scanner_message": "Possible SQL injection vector through string-based query construction.",
       "disposition": "reviewed bounded call site; retained without suppression",
-      "assessment": "Only _relation selects the generated model identifier: the model name is an enum and the run identifier is parsed as UUID then rendered as hex inside fixed quoted schema/table names. The transformation role is limited to its warehouse schema and run-scoped reads. This assessment depends on that validator and the captured source bytes."
+      "assessment": "SQL identifiers are produced only by _relation: a two-name model allowlist, fixed warehouse schema and canonical UUID.hex suffix. Both run_id and the new per-attempt build_id are parsed as UUIDs before interpolation. Tenant and data values remain bind parameters. Current source and each exact snippet are bound; this is not approval for arbitrary identifiers."
     },
     {
       "signature": {
         "test_id": "B608",
         "path": "src/orderflow/pipeline.py",
-        "line": 218,
-        "snippet_sha256": "35d8b49069113376a6bef2c35408f0bd524b8f2041c0bc49758879cbd744d0b6"
+        "line": 243,
+        "snippet_sha256": "5cdabf655c07c8b596530c39fb883d1a77762a790f2a7d44246d218cf4b84be4"
       },
       "scanner_message": "Possible SQL injection vector through string-based query construction.",
       "disposition": "reviewed bounded call site; retained without suppression",
-      "assessment": "Only _relation selects the generated model identifier: the model name is an enum and the run identifier is parsed as UUID then rendered as hex inside fixed quoted schema/table names. The transformation role is limited to its warehouse schema and run-scoped reads. This assessment depends on that validator and the captured source bytes."
+      "assessment": "SQL identifiers are produced only by _relation: a two-name model allowlist, fixed warehouse schema and canonical UUID.hex suffix. Both run_id and the new per-attempt build_id are parsed as UUIDs before interpolation. Tenant and data values remain bind parameters. Current source and each exact snippet are bound; this is not approval for arbitrary identifiers."
     },
     {
       "signature": {
         "test_id": "B608",
         "path": "src/orderflow/pipeline.py",
-        "line": 219,
-        "snippet_sha256": "745ff5843c36b5bd2ed45c65a76cf4729a0809696667de541c8503375bd1c5e0"
+        "line": 244,
+        "snippet_sha256": "b5b00e77fe34d021b9477ce0a5d21b7ffad838c2fed8fc969c5efe60c0baf62a"
       },
       "scanner_message": "Possible SQL injection vector through string-based query construction.",
       "disposition": "reviewed bounded call site; retained without suppression",
-      "assessment": "Only _relation selects the generated model identifier: the model name is an enum and the run identifier is parsed as UUID then rendered as hex inside fixed quoted schema/table names. The transformation role is limited to its warehouse schema and run-scoped reads. This assessment depends on that validator and the captured source bytes."
+      "assessment": "SQL identifiers are produced only by _relation: a two-name model allowlist, fixed warehouse schema and canonical UUID.hex suffix. Both run_id and the new per-attempt build_id are parsed as UUIDs before interpolation. Tenant and data values remain bind parameters. Current source and each exact snippet are bound; this is not approval for arbitrary identifiers."
     },
     {
       "signature": {
         "test_id": "B608",
         "path": "src/orderflow/pipeline.py",
-        "line": 220,
-        "snippet_sha256": "d922777b3054cb62db92b09a1e98c7da4aef3747f8f08d5aa2401f408b46c6fe"
+        "line": 245,
+        "snippet_sha256": "e7249aa75f45eadf414d4918019d7306b11455519115e4ab3bcc3a1618238201"
       },
       "scanner_message": "Possible SQL injection vector through string-based query construction.",
       "disposition": "reviewed bounded call site; retained without suppression",
-      "assessment": "Only _relation selects the generated model identifier: the model name is an enum and the run identifier is parsed as UUID then rendered as hex inside fixed quoted schema/table names. The transformation role is limited to its warehouse schema and run-scoped reads. This assessment depends on that validator and the captured source bytes."
+      "assessment": "SQL identifiers are produced only by _relation: a two-name model allowlist, fixed warehouse schema and canonical UUID.hex suffix. Both run_id and the new per-attempt build_id are parsed as UUIDs before interpolation. Tenant and data values remain bind parameters. Current source and each exact snippet are bound; this is not approval for arbitrary identifiers."
     },
     {
       "signature": {
         "test_id": "B608",
         "path": "src/orderflow/service.py",
-        "line": 108,
-        "snippet_sha256": "eb20afae400a129266932bb532ce6dac8620367e7b08fc695b334abe2e6ba75b"
+        "line": 113,
+        "snippet_sha256": "7a94f47ca01a9cc4a3d0d0bdce8f0486e079d400a6f995696079fbed28c54e7e"
       },
       "scanner_message": "Possible SQL injection vector through string-based query construction.",
       "disposition": "reviewed bounded call site; retained without suppression",
@@ -127,8 +127,8 @@
       "signature": {
         "test_id": "B608",
         "path": "src/orderflow/service.py",
-        "line": 260,
-        "snippet_sha256": "d25cec241a90157cb8dac01ff4155e885a12dd259e82c9603d63efc8bcebe256"
+        "line": 267,
+        "snippet_sha256": "02f3ba12c657abbedcc72923110db152ee4f4f172200b8b1cc54aea88792e539"
       },
       "scanner_message": "Possible SQL injection vector through string-based query construction.",
       "disposition": "reviewed bounded call site; retained without suppression",
@@ -138,8 +138,8 @@
       "signature": {
         "test_id": "B608",
         "path": "src/orderflow/service.py",
-        "line": 281,
-        "snippet_sha256": "685593a36c7d4a39414b214f582d3c40f44169ff1c0400fa1cc9866018bee5d4"
+        "line": 288,
+        "snippet_sha256": "e2e1810c32984e53a21f2d01000aa4b9d6ad8d86a28cd019ea689cef8f159e74"
       },
       "scanner_message": "Possible SQL injection vector through string-based query construction.",
       "disposition": "reviewed bounded call site; retained without suppression",
@@ -147,11 +147,11 @@
     }
   ],
   "reviewed_medium_source_sha256": {
-    "scripts/recovery_check.py": "dbd04b0a4f1a9b07ca8fddfaaeca33693cee6f8e04b47810d582596f4db14c74",
-    "scripts/run_tests.py": "cf1c30e09d282c944839723ae543b2e2879ab8e17305fb43d774ce6a4fa4c9e0",
+    "scripts/recovery_check.py": "fe6362e2e23427f9ec5d07e7c8e6447e53129ac3c69c8cdc526717c8836fc4d8",
+    "scripts/run_tests.py": "584b5c6fa5e99a98426f5436f4e4e36e52c6a8cd7c6f3b465bb629d74ba4ab1b",
     "scripts/security_audit.py": "8abd49d85790ea96e6717086c7c20f45976940688736d89d4e4205417754a218",
-    "src/orderflow/pipeline.py": "32604abec6cfce76a8d4191990ae559b195c4f523e1bf3d31c65c1f16363b2de",
-    "src/orderflow/service.py": "d9198b91e41bf658d4e663f1232a84441955a7f4345505faaeb29f8bc59bf902"
+    "src/orderflow/pipeline.py": "207a75a8970c4771e6dc2cc19ebab21d3ca8fbe06bfacafc3e0d680050f73cee",
+    "src/orderflow/service.py": "23bbb60a425729d6a53132b513c0b2220256a031f2535ad1b9bc44a3484ad90a"
   },
   "low_category_assessments": [
     {
@@ -160,7 +160,7 @@
         "B603",
         "B607"
       ],
-      "count": 42,
+      "count": 44,
       "assessment": "Maintenance, benchmark, dbt/Airflow and CI subprocesses use argument arrays without shell=True and explicit owned process handles. Executable paths/PATH and the host remain trusted configuration; arbitrary executable/environment compromise is outside this claim."
     },
     {

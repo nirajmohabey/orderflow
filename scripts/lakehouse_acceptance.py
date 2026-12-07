@@ -6,13 +6,17 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from uuid import uuid4
 
 from pyspark.sql import SparkSession
 
+from orderflow.pipeline import read_latest_report
 from lakehouse_postgres import ROOT, build_reference
+from sync_publication import compact, select_publication
 
 sys.path.insert(0, str(ROOT / "databricks"))
 from lakehouse import check_reference, run
+from publication import publish
 
 NAMESPACE = "orderflow_replay"
 TABLES = ("bronze_events", "silver_decisions", "gold_order_facts")
@@ -81,6 +85,47 @@ def publish_reviewed_revision(spark, stage, previous_version, previous_orders):
     print(f"Verified synthetic v4 gold publication at Delta version {latest} and time travel to {previous_version}")
 
 
+def check_connected_publication(spark, totals):
+    reports = {}
+    for row in totals:
+        tenant = row["tenant_id"]
+        payload, digest = select_publication(read_latest_report(tenant), tenant)
+        receipt = publish(spark, NAMESPACE, compact(payload))
+        require(receipt["publication_sha256"] == digest and receipt["order_count"] == row["order_count"],
+                "Delta receipt differs from the PostgreSQL publication")
+        reports[tenant] = payload
+    populated, = (report for report in reports.values() if report["order_count"] > 0)
+    empty, = (report for report in reports.values() if report["order_count"] == 0)
+
+    def current():
+        return {r.tenant_id: r.run_id for r in spark.table(NAMESPACE + ".latest_report_publications").collect()}
+
+    require(current() == {tenant: report["run_id"] for tenant, report in reports.items()}, "Missing tenant publication")
+    require(spark.table(NAMESPACE + ".published_order_facts").count() == populated["order_count"], "Missing current facts")
+    publish(spark, NAMESPACE, compact(populated))
+    require(spark.table(NAMESPACE + ".report_publications").count() == len(reports), "Retry duplicated a report")
+    conflict = {**populated, "manifest_sha256": "0" * 64}
+    try:
+        publish(spark, NAMESPACE, compact(conflict))
+    except ValueError as error:
+        require("conflicts" in str(error), "Unexpected conflict error")
+    else:
+        raise RuntimeError("Replaced a published run with a different manifest")
+
+    # Same interval, higher generation wins even if it contains zero orders.
+    # Different tenants can legitimately use the same run ID in independent installations.
+    replacement = {**populated, "run_id": empty["run_id"], "generation": populated["generation"] + 1,
+                   "order_count": 0, "order_total_minor": 0, "order_facts": []}
+    publish(spark, NAMESPACE, compact(replacement))
+    older = {**populated, "run_id": str(uuid4()), "generation": replacement["generation"] + 1,
+             "interval_end": "2026-11-07T00:00:00Z"}
+    publish(spark, NAMESPACE, compact(older))
+    require(current() == {populated["tenant_id"]: replacement["run_id"], empty["tenant_id"]: empty["run_id"]},
+            "Out-of-order report changed the current tenant publication")
+    require(spark.table(NAMESPACE + ".published_order_facts").count() == 0, "Empty report retained stale facts")
+    print("Verified PostgreSQL publications, Delta readback, replay, tenant isolation, and publication ordering")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
@@ -133,6 +178,7 @@ def main():
             require(rows == published and after["gold_order_facts"] == versions["gold_order_facts"],
                     "Failed reconciliation replaced the last good publication")
             publish_reviewed_revision(spark, stage, versions["gold_order_facts"], published)
+            check_connected_publication(spark, reference["tenant_totals"])
             from importlib.metadata import version
             report = {
                 "schema_version": 1,

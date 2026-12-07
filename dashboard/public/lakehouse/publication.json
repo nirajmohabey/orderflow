@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "platform": "Databricks Free Edition",
+  "source": "OrderFlow hosted demo tenant, PostgreSQL and dbt",
+  "source_endpoint": "https://orderflow-hazel.vercel.app/v1/integrations/databricks/publication",
+  "verified_at": "2026-12-07T06:23:15Z",
+  "interval_end": "2026-11-07T00:00:00Z",
+  "generation": 3,
+  "orderflow_run_id": "65ac6eba-2645-5adf-9619-6853b29d3dd9",
+  "databricks_job_id": "758831669033746",
+  "databricks_run_id": "1012589648116481",
+  "databricks_task_run_id": "7500651641823",
+  "duration_ms": 24664,
+  "result": "SUCCESS",
+  "order_count": 2,
+  "order_total_minor": 8000,
+  "currency": "USD",
+  "manifest_sha256": "83cfdf5f955c30dff1556aed15407a67b69bf0027b7d6547b46b67eda8cf89db",
+  "publication_sha256": "9b5b491dd80fea58ce3d82f83fb34d56a68b2e2673dfc0afbb03cc5753a7a2e5",
+  "delta_table": "workspace.orderflow_lakehouse.report_publications",
+  "views": [
+    "latest_report_publications",
+    "published_order_facts"
+  ],
+  "verification": "The server verified the OrderFlow manifest. The notebook compared the stored Delta row, including the order facts, to the source snapshot. The operator checked its receipt against the submitted publication.",
+  "schedule": "On demand"
+}

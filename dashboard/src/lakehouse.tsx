@@ -3,6 +3,76 @@ import { createRoot } from "react-dom/client";
 import "./lakehouse.css";
 
 const repo = "https://github.com/nirajmohabey/orderflow";
+const receiptPath = "/lakehouse/publication.json";
+
+interface Receipt {
+  orderflow_run_id: string;
+  databricks_run_id: string;
+  verified_at: string;
+  interval_end: string;
+  order_count: number;
+  order_total_minor: number;
+  currency: string;
+}
+
+function PublicationResult() {
+  const [receipt, setReceipt] = useState<Receipt>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    fetch(receiptPath)
+      .then(async (response) => {
+        if (!response.ok) throw Error("Receipt unavailable");
+        setReceipt(await response.json());
+      })
+      .catch(() => setFailed(true));
+  }, []);
+  return (
+    <section className="sheet publication" aria-labelledby="publication-title">
+      <h2 id="publication-title">Verified application publication</h2>
+      {receipt ? (
+        <>
+          <p>
+            On {receipt.verified_at.slice(0, 10)} UTC, Databricks read back{" "}
+            <strong>
+              {receipt.order_count} orders totaling{" "}
+              {new Intl.NumberFormat("en-US", {
+                style: "currency",
+                currency: receipt.currency,
+              }).format(receipt.order_total_minor / 100)}
+            </strong>{" "}
+            from its managed Delta table. The order rows and totals matched the
+            hosted demo retailer’s published report.
+          </p>
+          <dl className="lineage">
+            <div>
+              <dt>OrderFlow publication</dt>
+              <dd>
+                <code>{receipt.orderflow_run_id}</code>
+              </dd>
+            </div>
+            <div>
+              <dt>Report interval ended</dt>
+              <dd>{receipt.interval_end.slice(0, 10)} UTC</dd>
+            </div>
+            <div>
+              <dt>Databricks run</dt>
+              <dd>
+                <code>{receipt.databricks_run_id}</code>
+              </dd>
+            </div>
+          </dl>
+          <a href={receiptPath}>Inspect the recorded receipt</a>
+        </>
+      ) : (
+        <p role="status">
+          {failed
+            ? "The recorded receipt is unavailable."
+            : "Loading the publication receipt…"}
+        </p>
+      )}
+    </section>
+  );
+}
 const checks = {
   postgres_parity: "Delta matches the PostgreSQL reference",
   dbt_passed: "The dbt publication checks passed",
@@ -104,7 +174,7 @@ function Results({ report }: { report: Replay }) {
         </section>
       </div>
       <footer className="runtime">
-        <h2>Execution record</h2>
+        <h2>Fixture execution record</h2>
         <p>
           Two serverless runs in Databricks Free Edition returned identical
           order totals. Unity Catalog holds three managed Delta tables.{" "}
@@ -143,7 +213,7 @@ function Lakehouse() {
   return (
     <>
       <a className="skip" href="#replay">
-        Skip to replay results
+        Skip to publication results
       </a>
       <header className="top">
         <div>
@@ -157,39 +227,47 @@ function Lakehouse() {
       <main id="replay">
         <div className="intro">
           <p className="kicker">Databricks · Delta Lake</p>
-          <h1>Order event replay</h1>
+          <h1>OrderFlow publications in Databricks</h1>
           <p className="lede">
-            What happens to order value when events arrive late, repeat, or
-            conflict? Follow a synthetic two-retailer batch through Delta Lake
-            and compare the result with PostgreSQL.
+            Follow a report from OrderFlow’s hosted PostgreSQL database to Delta
+            Lake. The on-demand job preserves the publication ID and reconciles
+            each order against the source.
           </p>
           <div className="actions">
             <a
               className="primary"
               href={
                 repo +
-                "/releases/download/lakehouse-v1/OrderFlow-Databricks.zip"
+                "/releases/download/lakehouse-v2/OrderFlow-Databricks.zip"
               }
             >
-              Download Databricks project
+              Download the OrderFlow job
             </a>
             <a href={repo + "/tree/main/databricks"}>View the source ↗</a>
           </div>
         </div>
-        {report ? (
-          <Results report={report} />
-        ) : (
-          <p role="status">
-            {failed ? (
-              <>
-                The published results could not be loaded.{" "}
-                <a href={repo + "/actions"}>Check the latest CI run.</a>
-              </>
-            ) : (
-              "Loading the verified replay…"
-            )}
+        <PublicationResult />
+        <details className="regression">
+          <summary>Inspect the two-retailer regression replay</summary>
+          <p>
+            The replay uses a fixed batch to exercise late arrivals, conflicting
+            revisions and recovery in Docker and Databricks.
           </p>
-        )}
+          {report ? (
+            <Results report={report} />
+          ) : (
+            <p role="status">
+              {failed ? (
+                <>
+                  The published results could not be loaded.{" "}
+                  <a href={repo + "/actions"}>Check the latest CI run.</a>
+                </>
+              ) : (
+                "Loading the verified replay…"
+              )}
+            </p>
+          )}
+        </details>
       </main>
     </>
   );
