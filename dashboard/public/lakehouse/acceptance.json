@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "runtime": {
+    "location": "Local Spark and PostgreSQL",
+    "spark": "4.0.5",
+    "delta": "4.0.1",
+    "postgres": "17.12",
+    "dbt": "1.12.7"
+  },
+  "arrivals": 16,
+  "bronze_events": 13,
+  "revision_count": 11,
+  "quarantine_count": 2,
+  "tenant_totals": [
+    {
+      "tenant_id": "11111111-1111-4111-8111-111111111111",
+      "currency": "USD",
+      "order_count": 2,
+      "total_minor": 8000
+    },
+    {
+      "tenant_id": "22222222-2222-4222-8222-222222222222",
+      "currency": "USD",
+      "order_count": 0,
+      "total_minor": 0
+    }
+  ],
+  "dbt_tests_by_tenant": {
+    "11111111-1111-4111-8111-111111111111": 13,
+    "22222222-2222-4222-8222-222222222222": 13
+  },
+  "checks": {
+    "postgres_parity": true,
+    "dbt_passed": true,
+    "replay_no_new_effects": true,
+    "resumed_after_bronze": true,
+    "last_good_preserved": true
+  }
+}

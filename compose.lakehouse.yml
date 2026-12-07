@@ -1,0 +1,31 @@
+name: orderflow-lakehouse
+services:
+  postgres:
+    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Generate .env.docker with scripts/docker_env.py}
+    tmpfs:
+      - /var/lib/postgresql/data
+    networks: [fixture]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  acceptance:
+    build:
+      context: .
+      dockerfile: Dockerfile.lakehouse
+    network_mode: service:postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      CI: "true"
+      ODF_CI_BOOTSTRAP: owned-ephemeral
+      ODF_CI_ADMIN_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@127.0.0.1:5432/postgres
+networks:
+  fixture:
+    internal: true

@@ -9,7 +9,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "test:browser": "node scripts/browser-check.mjs",
     "check:format": "prettier --check src scripts vite.config.ts index.html package.json tsconfig.json",
-    "test:live": "node scripts/live-check.mjs"
+    "test:live": "node scripts/live-check.mjs && node scripts/lakehouse-check.mjs"
   },
   "dependencies": {
     "better-auth": "1.7.27",
