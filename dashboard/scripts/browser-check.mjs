@@ -23,6 +23,8 @@ const sourceFiles = [
   "src/types.ts",
   "src/style.css",
   "src/main.tsx",
+  "src/demoMetrics.ts",
+  "src/lakehouse.tsx",
   "package.json",
   "package-lock.json",
   "index.html",

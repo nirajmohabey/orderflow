@@ -11,6 +11,7 @@ import type { FormEvent, ReactNode } from "react";
 import { ApiError, json, money, number, request, time, title } from "./api";
 import { neonSignOut, neonToken, passwordResetPending } from "./auth";
 import { AuthForm } from "./AuthForm";
+import { recordDemoAction } from "./demoMetrics";
 import type {
   Config,
   Entity,
@@ -542,6 +543,7 @@ export default function App() {
   const changeView = (next: View) => {
     setView(next);
     location.hash = next;
+    recordDemoAction?.(next);
   };
   return (
     <>
@@ -671,7 +673,12 @@ export default function App() {
                   Inspect the current state, trace every revision, and review
                   quality outcomes within your verified tenant.
                 </p>
-                <a href="/lakehouse" className="button">
+                <a
+                  href="/lakehouse"
+                  referrerPolicy="strict-origin"
+                  className="button"
+                  onClick={() => recordDemoAction?.("publication")}
+                >
                   View the Databricks publication
                 </a>
                 {connecting && (

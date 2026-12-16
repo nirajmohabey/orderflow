@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { recordDemoAction } from "./demoMetrics";
 import "./lakehouse.css";
 
 const repo = "https://github.com/nirajmohabey/orderflow";
@@ -61,7 +62,9 @@ function PublicationResult() {
               </dd>
             </div>
           </dl>
-          <a href={receiptPath}>Inspect the recorded receipt</a>
+          <a href={receiptPath} onClick={() => recordDemoAction?.("receipt")}>
+            Inspect the recorded receipt
+          </a>
         </>
       ) : (
         <p role="status">
@@ -146,13 +149,20 @@ function Results({ report }: { report: Replay }) {
               ))}
             </tbody>
           </table>
-          <details>
+          <details
+            onToggle={(event) => {
+              if (event.currentTarget.open) recordDemoAction?.("late_revision");
+            }}
+          >
             <summary>Trace a late revision of order O2</summary>
             <p>
               Version 3 arrived with a value of $50. Version 2 arrived later
               with a value of $45 and stayed in history. Order O2 contributes
               $50 to the published total. Order O1 supplies the other $30.{" "}
-              <a href={repo + "/blob/main/databricks/late_orders.jsonl"}>
+              <a
+                href={repo + "/blob/main/databricks/late_orders.jsonl"}
+                onClick={() => recordDemoAction?.("source")}
+              >
                 Inspect the two arrivals
               </a>
               .
@@ -178,7 +188,10 @@ function Results({ report }: { report: Replay }) {
         <p>
           Two serverless runs in Databricks Free Edition returned identical
           order totals. Unity Catalog holds three managed Delta tables.{" "}
-          <a href={repo + "/blob/main/artifacts/lakehouse/free-edition.json"}>
+          <a
+            href={repo + "/blob/main/artifacts/lakehouse/free-edition.json"}
+            onClick={() => recordDemoAction?.("results")}
+          >
             Inspect the managed notebook results
           </a>
         </p>
@@ -187,9 +200,17 @@ function Results({ report }: { report: Replay }) {
           {report.runtime.delta} · PostgreSQL {report.runtime.postgres} · dbt{" "}
           {report.runtime.dbt}
         </p>
-        <a href="/lakehouse/acceptance.json">Open the result JSON</a>
+        <a
+          href="/lakehouse/acceptance.json"
+          onClick={() => recordDemoAction?.("results")}
+        >
+          Open the result JSON
+        </a>
         {" · "}
-        <a href={repo + "/actions/workflows/lakehouse.yml"}>
+        <a
+          href={repo + "/actions/workflows/lakehouse.yml"}
+          onClick={() => recordDemoAction?.("runs")}
+        >
           View Docker runs in GitHub Actions
         </a>
       </footer>
@@ -217,11 +238,22 @@ function Lakehouse() {
       </a>
       <header className="top">
         <div>
-          <a className="brand" href="/">
+          <a
+            className="brand"
+            href="/"
+            referrerPolicy="strict-origin"
+            onClick={() => recordDemoAction?.("workbench")}
+          >
             <img src="/favicon.svg" alt="" />
             OrderFlow
           </a>
-          <a href="/">Operations workbench</a>
+          <a
+            href="/"
+            referrerPolicy="strict-origin"
+            onClick={() => recordDemoAction?.("workbench")}
+          >
+            Operations workbench
+          </a>
         </div>
       </header>
       <main id="replay">
@@ -236,6 +268,7 @@ function Lakehouse() {
           <div className="actions">
             <a
               className="primary"
+              onClick={() => recordDemoAction?.("download")}
               href={
                 repo +
                 "/releases/download/lakehouse-v2/OrderFlow-Databricks.zip"
@@ -243,11 +276,25 @@ function Lakehouse() {
             >
               Download the OrderFlow job
             </a>
-            <a href={repo + "/tree/main/databricks"}>View the source ↗</a>
+            <a
+              href={repo + "/tree/main/databricks"}
+              onClick={() => recordDemoAction?.("source")}
+            >
+              View the source ↗
+            </a>
           </div>
         </div>
         <PublicationResult />
-        <details className="regression">
+        <details
+          className="regression"
+          onToggle={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              event.currentTarget.open
+            )
+              recordDemoAction?.("replay");
+          }}
+        >
           <summary>Inspect the two-retailer regression replay</summary>
           <p>
             The replay uses a fixed batch to exercise late arrivals, conflicting
@@ -260,7 +307,12 @@ function Lakehouse() {
               {failed ? (
                 <>
                   The published results could not be loaded.{" "}
-                  <a href={repo + "/actions"}>Check the latest CI run.</a>
+                  <a
+                    href={repo + "/actions"}
+                    onClick={() => recordDemoAction?.("runs")}
+                  >
+                    Check the latest CI run.
+                  </a>
                 </>
               ) : (
                 "Loading the verified replay…"

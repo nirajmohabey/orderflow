@@ -26,6 +26,15 @@ def client(monkeypatch):
         yield connection
 
 
+def test_only_demo_pages_allow_the_metrics_frame(client):
+    frame = "frame-src https://portfolio-niraj-mohabeys-projects.vercel.app/demo-metrics.html"
+    for path in ("/", "/lakehouse", "/lakehouse/publication.json", "/lakehouse/acceptance.json", PATH):
+        policy = client.get(path).headers["content-security-policy"].split("; ")
+        frames = [directive for directive in policy if directive.startswith("frame-src ")]
+        assert frames == ([frame] if path in {"/", "/lakehouse"} else [])
+        assert "script-src 'self'" in policy
+
+
 def test_only_configured_tenant_and_projected_data_are_exported(client, monkeypatch, report):
     tenants = []
     monkeypatch.setattr(pipeline, "read_latest_report", lambda tenant: tenants.append(tenant) or report)
