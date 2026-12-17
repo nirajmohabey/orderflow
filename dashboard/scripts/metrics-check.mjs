@@ -33,6 +33,7 @@ try {
   });
   const frame = page.frame({ url: receiver });
   assert.ok(frame, "The publication page must load the demo receiver");
+  assert.equal(await frame.evaluate(() => innerHeight), 1);
   const replay = page.getByText("Inspect the two-retailer regression replay");
   await replay.press("Enter");
   await page.getByText("Trace a late revision of order O2").click();
@@ -76,6 +77,11 @@ try {
     await publication.evaluate(() => window.messages[0].internal),
     true,
   );
+  await page.goto(demo + "/#analytics-excluded");
+  assert.equal(page.frame({ url: receiver }), null);
+  await page.goto(demo + "/lakehouse");
+  assert.equal(page.frame({ url: receiver }), null);
+  await page.evaluate(() => sessionStorage.clear());
   await page.evaluate(() =>
     localStorage.setItem("portfolio.analytics.excluded", "1"),
   );

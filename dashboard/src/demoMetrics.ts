@@ -11,7 +11,14 @@ function startPortfolioDemoMetrics() {
     return;
   let clientId: string | null;
   try {
-    if (localStorage.getItem("portfolio.analytics.excluded") === "1") return;
+    const excluded = "portfolio.analytics.excluded";
+    if (location.hash === "#analytics-excluded")
+      sessionStorage.setItem(excluded, "1");
+    if (
+      localStorage.getItem(excluded) === "1" ||
+      sessionStorage.getItem(excluded) === "1"
+    )
+      return;
     clientId = localStorage.getItem("portfolio.demo.client");
     if (!clientId || !/^[a-f0-9-]{36}$/.test(clientId)) {
       clientId = crypto.randomUUID();
@@ -22,7 +29,12 @@ function startPortfolioDemoMetrics() {
   }
 
   const frame = document.createElement("iframe");
-  frame.hidden = true;
+  // A zero-height viewport can trigger an automatic scroll event on load.
+  frame.width = frame.height = "1";
+  frame.style.cssText =
+    "position:fixed;top:0;left:0;border:0;visibility:hidden;pointer-events:none";
+  frame.tabIndex = -1;
+  frame.ariaHidden = "true";
   frame.title = "Anonymous demo statistics";
   frame.referrerPolicy = "no-referrer";
   frame.src = receiver + "/demo-metrics.html";
