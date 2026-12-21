@@ -22,6 +22,15 @@ FILES = {
 }
 
 
+def _bundle_patterns(node: dict) -> dict:
+    # The CLI uses Unicode properties that Python's re cannot compile.
+    # This bundle only uses ASCII reference names, a strict subset.
+    pattern = node.get("pattern")
+    if isinstance(pattern, str):
+        node["pattern"] = pattern.replace(r"[\p{L}\p{N}]", "[A-Za-z0-9]").replace(r"\p{L}", "[A-Za-z]")
+    return node
+
+
 def verify(package: Path, schema_file: Path, expected_sha256: str):
     with package.open("rb") as source:
         raw = source.read(8 * 1024**2 + 1)
@@ -35,7 +44,7 @@ def verify(package: Path, schema_file: Path, expected_sha256: str):
             raise ValueError("Expected only bounded regular files")
         files = {item.filename: archive.read(item) for item in entries}
     config = yaml.safe_load(files["databricks.yml"])
-    schema = json.loads(schema_file.read_bytes())
+    schema = json.loads(schema_file.read_bytes(), object_hook=_bundle_patterns)
     validator_for(schema)(schema).validate(config)
     jobs = config["resources"]["jobs"]
     for key, name in (("orderflow_replay", "orderflow_job"), ("orderflow_fixture", "fixture_job")):

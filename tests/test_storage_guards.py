@@ -1,11 +1,13 @@
 """Exercise local and hosted storage boundaries with small fixtures."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
 import stat
 
 import pytest
+from jsonschema.exceptions import ValidationError
 
 from orderflow import service
 from orderflow.objects import LocalObjectStore
@@ -60,12 +62,22 @@ def test_event_capacity_uses_cumulative_counts(monkeypatch, field, value):
 def test_release_verification_requires_a_trusted_digest(tmp_path):
     package = tmp_path / "release.zip"
     schema = tmp_path / "schema.json"
-    schema.write_text("{}", encoding="utf-8")
+    def variable_pattern(prefix):
+        pattern = rf"\$\{{{prefix}\.\p{{L}}+([-_]*[\p{{L}}\p{{N}}]+)*\}}"
+        node = {"pattern": pattern}
+        for key in ("user_name", "run_as", "orderflow_fixture", "jobs", "resources"):
+            node = {"properties": {key: node}}
+        schema.write_text(json.dumps(node), encoding="utf-8")
+
+    variable_pattern("var")
     build(package)
     digest = hashlib.sha256(package.read_bytes()).hexdigest()
     verify(package, schema, digest)
     with pytest.raises(ValueError, match="digest"):
         verify(package, schema, "0" * 64)
+    variable_pattern("workspace")
+    with pytest.raises(ValidationError):
+        verify(package, schema, digest)
 
 
 def test_container_and_bootstrap_inputs_are_pinned():
