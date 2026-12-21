@@ -8,7 +8,7 @@ OrderFlow follows a retailer’s orders and product updates from incoming events
 
 OrderFlow sends its last successful dbt-checked publication to an on-demand Databricks Free Edition job. The operator command reads a single tenant’s report from the hosted application. The job reconciles its order rows and totals, writes the snapshot to a managed Delta table, then reads it back. The receipt ties the Databricks run to the original OrderFlow publication and its manifest hash. [Public run receipt](https://orderflow-hazel.vercel.app/lakehouse) · [Run the sync](databricks/README.md)
 
-The same job retains a fixed two-retailer replay for regression testing. Docker CI exercises late arrivals, duplicate events, interrupted processing and publication retries with Spark, PostgreSQL and dbt. [Fixture run evidence](artifacts/lakehouse/free-edition.json) · [Download the workspace bundle](https://github.com/nirajmohabey/orderflow/releases/download/lakehouse-v2/OrderFlow-Databricks.zip)
+A separate fixture job retains a fixed two-retailer replay for regression testing. Docker CI exercises late arrivals, duplicate events, interrupted processing and publication retries with Spark, PostgreSQL and dbt. [Fixture run evidence](artifacts/lakehouse/free-edition.json) · [Build the current bundle](scripts/package_lakehouse.py)
 
 ## Architecture
 

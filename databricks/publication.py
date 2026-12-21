@@ -11,6 +11,31 @@ from pydantic import Field, StrictInt, field_validator, model_validator
 from orderflow.schemas import ExactModel, MAX_INTEGER, MAX_MONEY, strict_json, valid_text
 
 
+def fetch_publication(publication_id, origin, tenant_id, token):
+    """Read the current projection using only job-owned configuration."""
+    import requests
+    if not re.fullmatch(r"[0-9a-f]{64}", publication_id):
+        raise ValueError("A publication ID is required")
+    if not re.fullmatch(r"https://[A-Za-z0-9.-]+/?", origin) or len(token) < 32:
+        raise ValueError("Invalid export configuration")
+    with requests.get(origin.rstrip("/") + "/v1/integrations/databricks/publication",
+                      headers={"Authorization": "Bearer " + token}, allow_redirects=False,
+                      stream=True, timeout=20) as response:
+        if response.status_code != 200:
+            raise ValueError("Publication unavailable")
+        body = bytearray()
+        for chunk in response.iter_content(16384):
+            if len(body) + len(chunk) > 262144:
+                raise ValueError("Publication exceeds the size limit")
+            body.extend(chunk)
+    projection = strict_json(bytes(body))["publication"]
+    raw = json.dumps(projection, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    payload, digest = check_publication(raw)
+    if payload["tenant_id"] != tenant_id or digest != publication_id:
+        raise ValueError("Publication no longer matches this tenant and run")
+    return raw
+
+
 class OrderFact(ExactModel):
     entity_id: str = Field(min_length=1, max_length=200)
     entity_version: StrictInt = Field(ge=1, le=MAX_INTEGER)

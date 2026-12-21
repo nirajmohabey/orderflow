@@ -59,6 +59,35 @@ def rate_limit(tenant_id, subject, action):
             conn.execute(text("DELETE FROM orderflow.request_budgets WHERE tenant_id=:tenant AND minute_bucket<:old"), {"tenant": str(tenant_id), "old": bucket - 2})
 
 
+def _check_event_budget(conn, params):
+    # The tenant advisory lock is held from the identity check through INSERT.
+    # Existing source events can still be acknowledged at capacity.
+    usage = _one(conn, """
+        SELECT count(*) AS events, count(*) FILTER (WHERE source_id=:source) AS source_events,
+          count(*) FILTER (WHERE status IN ('pending','retry_wait')) AS pending,
+          count(*) FILTER (WHERE status IN ('pending','retry_wait') AND source_id=:source) AS source_pending,
+          coalesce(sum(pg_column_size(e)),0) AS bytes,
+          coalesce(sum(pg_column_size(e)) FILTER (WHERE source_id=:source),0) AS source_bytes,
+          count(*) FILTER (WHERE source_id=:source AND NOT EXISTS (
+            SELECT 1 FROM orderflow.source_authorities a WHERE a.tenant_id=e.tenant_id
+            AND a.source_id=e.source_id AND a.entity_type=e.entity_type)) AS unauthorised
+        FROM orderflow.inbox_events e WHERE tenant_id=:tenant""", params)
+    allocation = len(params["payload"].encode()) + 2048
+    if (usage["events"] >= 100000 or usage["source_events"] >= 50000
+            or usage["pending"] >= 10000 or usage["source_pending"] >= 5000
+            or usage["bytes"] + allocation > 256 * 1024**2
+            or usage["source_bytes"] + allocation > 128 * 1024**2):
+        raise DomainError(429, "event_capacity", "Retained events or pending work reached capacity.")
+    if usage["unauthorised"] >= 100 and not _one(conn, """SELECT 1 FROM orderflow.source_authorities
+            WHERE tenant_id=:tenant AND source_id=:source AND entity_type=:type""", params):
+        raise DomainError(429, "quarantine_capacity", "This source reached its quarantine budget.")
+    partitions = _one(conn, """SELECT count(*) AS total, count(*) FILTER (WHERE source_id=:source) AS owned,
+          count(*) FILTER (WHERE source_id=:source AND partition_key=:partition) AS known
+          FROM orderflow.processing_partitions WHERE tenant_id=:tenant""", params)
+    if not partitions["known"] and (partitions["total"] >= 50000 or partitions["owned"] >= 25000):
+        raise DomainError(429, "partition_capacity", "The partition budget was reached.")
+
+
 def accept_event(source, envelope):
     if str(envelope.tenant_id) != source.tenant_id:
         raise DomainError(403, "source_scope_mismatch", "The source credential cannot accept this tenant.")
@@ -69,6 +98,7 @@ def accept_event(source, envelope):
         enabled = _one(conn, "SELECT source_id FROM orderflow.sources WHERE tenant_id=:tenant AND source_id=:source AND enabled", params)
         if enabled is None:
             raise DomainError(403, "source_disabled", "The source is unavailable.")
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"), {"key": source.tenant_id + ":event-budget"})
         existing = _one(conn, "SELECT event_id,status,envelope_sha256 FROM orderflow.inbox_events WHERE tenant_id=:tenant AND source_id=:source AND source_event_id=:external", params)
         if existing:
             if not hmac.compare_digest(existing["envelope_sha256"], envelope_hash):
@@ -81,6 +111,7 @@ def accept_event(source, envelope):
         params.update({"partition": envelope.partition_key, "type": envelope.entity_type, "entity": envelope.entity_id,
                        "version": envelope.entity_version, "effective": envelope.effective_at, "occurred": envelope.occurred_at,
                        "payload": canonical_payload(envelope).decode(), "payload_hash": payload_hash, "envelope_hash": envelope_hash})
+        _check_event_budget(conn, params)
         conn.execute(text("INSERT INTO orderflow.processing_partitions(tenant_id,source_id,partition_key) VALUES(:tenant,:source,:partition) ON CONFLICT DO NOTHING"), params)
         # Serialize sequence assignment and durable first meaning for this
         # authoritative entity with other acceptances and its materializer.

@@ -44,3 +44,7 @@ The [final Docker smoke](../artifacts/checks/docker-final-os-smoke.json) verifie
 - PostgreSQL 17.12, and successful cleanup of only the owned Compose test volumes.
 
 This smoke is narrower than the separate 104-test PostgreSQL suite. No public ports were published, no images were pushed, and no native serving or benchmark state was reset. The owned audit sandbox was stopped after collecting the evidence.
+
+## Build inputs
+
+The Dockerfiles and CI PostgreSQL service use content-addressed image indexes. Ubuntu CI installs uv, Airflow and audit tooling from hash-checked locks in infra and orchestration. Refresh hashes alongside dependency updates. OS package repositories still supply security updates during builds. For release ZIP checks, compare against the digest from a separately trusted build. Run scripts/check_lakehouse_bundle.py with the package, Databricks CLI schema file and --sha256 followed by that digest. The verifier reads data and Python syntax without executing packaged modules.

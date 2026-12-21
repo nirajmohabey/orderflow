@@ -59,8 +59,8 @@ jobs:
           unzip -q "$cli_dir/cli.zip" databricks -d "$cli_dir"
           "$cli_dir/databricks" bundle schema > "$cli_dir/schema.json"
           python -m pip install --require-hashes -r requirements.lock
-          python scripts/package_lakehouse.py artifacts/ci/OrderFlow-Databricks.zip
-          python scripts/check_lakehouse_bundle.py artifacts/ci/OrderFlow-Databricks.zip "$cli_dir/schema.json"
+          digest=$(python scripts/package_lakehouse.py artifacts/ci/OrderFlow-Databricks.zip)
+          python scripts/check_lakehouse_bundle.py artifacts/ci/OrderFlow-Databricks.zip "$cli_dir/schema.json" --sha256 "$digest"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: orderflow-databricks-project

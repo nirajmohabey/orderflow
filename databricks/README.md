@@ -4,9 +4,11 @@ The existing OrderFlow pipeline sends a tenant’s last successfully published P
 
 ## Run in Databricks Free Edition
 
-Choose a personal Free Edition workspace. It includes quota-limited serverless compute and default storage with no card or trial. OrderFlow uses a single on-demand job. Viewing the public report never starts a job. [Free Edition signup](https://docs.databricks.com/aws/en/getting-started/free-edition) · [Quotas](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations)
+Choose a personal Free Edition workspace. It includes quota-limited serverless compute and default storage with no card or trial. OrderFlow separates on-demand publication from fixture replay. Use a workspace that supports distinct identities and secret scopes for the two jobs. Viewing the public report never starts a job. [Free Edition signup](https://docs.databricks.com/aws/en/getting-started/free-edition) · [Quotas](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations)
 
 Clone the [OrderFlow repository](https://github.com/nirajmohabey/orderflow) and install its Python dependencies. Open a shell in the directory containing `databricks.yml`. With the [Databricks CLI](https://docs.databricks.com/aws/en/dev-tools/cli/install) installed, substitute your Free Edition workspace URL for the example host and sign in through the browser.
+
+Set the bundle variables BUNDLE_VAR_publisher, BUNDLE_VAR_fixture_runner and BUNDLE_VAR_operator to workspace usernames. Use separate run identities with write access only to their respective schemas. Restrict bundle file writes to the deployment owner. Grant read access on the orderflow-publisher secret scope only to the publication identity. Store the absolute /Workspace bundle files path in files-root, the destination catalog in catalog, the HTTPS OrderFlow origin in origin, the tenant UUID in tenant, and the tenant-bound export token in export-token. Give the fixture identity its own orderflow-fixture scope containing only files-root and catalog. Workspaces without these controls should use the local replay.
 
 ```sh
 databricks auth login --host https://YOUR-WORKSPACE.cloud.databricks.com --profile orderflow-free
@@ -18,7 +20,7 @@ databricks bundle summary -t free -p orderflow-free
 
 The full sync uploads the current notebook even when extracted release files keep their original archive timestamps.
 
-The bundle defaults to the `workspace` catalog. To select another catalog, pass `--var catalog=YOUR_CATALOG` to the bundle commands. The job needs permission to create the `orderflow_lakehouse` schema, tables and views. Use the job ID from the bundle summary and a tenant with a published report. With OrderFlow’s database connection configured, run the following command from the repository’s Python environment.
+The configured destination catalog must already exist. The job needs permission to create the `orderflow_lakehouse` schema, tables and views. Use the job ID from the bundle summary and a tenant with a published report. With OrderFlow’s database connection configured, run the following command from the repository’s Python environment.
 
 ```sh
 python scripts/pipeline.py sync-databricks --tenant TENANT_UUID --job-id JOB_ID --profile orderflow-free
@@ -30,7 +32,7 @@ For the hosted application, set a high-entropy `ODF_DATABRICKS_EXPORT_TOKEN` and
 python scripts/pipeline.py sync-databricks --orderflow-url https://orderflow-hazel.vercel.app --tenant TENANT_UUID --job-id JOB_ID --profile orderflow-free
 ```
 
-The application checks the original manifest and returns only order facts and publication metadata. The operator command starts the job and checks its Delta readback against that snapshot. A viewer can use their own `ODF_ACCESS_TOKEN` with the same command when the export token is unset. Job parameters include the order facts and are visible to authorized workspace job viewers. A truncated order preview or a complete request over 8 KiB fails before submission. Scheduled sync is disabled.
+The application checks the original manifest and returns only order facts and publication metadata. The operator command starts the job and checks its Delta readback against that snapshot. A viewer can use their own `ODF_ACCESS_TOKEN` with the same command when the export token is unset. Job parameters contain only the expected publication digest. The job independently retrieves the current publication from its configured tenant-bound endpoint and checks that digest before writing. Local reports must match the hosted projection. Scheduled sync is disabled.
 
 | Table or view | Contents |
 |---|---|
@@ -40,10 +42,10 @@ The application checks the original manifest and returns only order facts and pu
 
 ## Run the regression replay
 
-The same Databricks job also supports an explicit fixture run. Order O2 arrives at version 3 with a value of $50, then at version 2 with a value of $45. Both revisions are retained. Only the $50 version contributes to the latest order value. [Replay evidence](https://orderflow-hazel.vercel.app/lakehouse/acceptance.json)
+Use the separate fixture job for regression runs. Order O2 arrives at version 3 with a value of $50, then at version 2 with a value of $45. Both revisions are retained. Only the $50 version contributes to the latest order value. [Replay evidence](https://orderflow-hazel.vercel.app/lakehouse/acceptance.json)
 
 ```sh
-databricks bundle run -t free -p orderflow-free --params mode=fixture orderflow_replay
+databricks bundle run -t free -p orderflow-free orderflow_fixture
 ```
 
 | Table | What one row represents |
@@ -56,13 +58,13 @@ Compare the two current orders in the notebook output. Retailer one has O1 at $3
 
 ```sql
 SELECT sequence, entity_version, outcome
-FROM workspace.orderflow_lakehouse.silver_decisions
+FROM workspace.orderflow_fixture.silver_decisions
 WHERE tenant_id = '11111111-1111-4111-8111-111111111111'
   AND entity_type = 'order' AND entity_id = 'O2'
 ORDER BY sequence;
 
 SELECT reason_code, count(*) AS events
-FROM workspace.orderflow_lakehouse.silver_decisions
+FROM workspace.orderflow_fixture.silver_decisions
 WHERE outcome = 'quarantined'
 GROUP BY reason_code;
 ```

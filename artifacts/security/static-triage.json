@@ -1,5 +1,5 @@
 {
-  "reviewed_at": "2026-12-07T06:22:13.495938+00:00",
+  "reviewed_at": "2026-12-21T01:34:52.249989+00:00",
   "scan_generated_at": "2026-12-07T06:20:46Z",
   "tools": {
     "bandit": "1.9.4",
@@ -72,8 +72,8 @@
       "signature": {
         "test_id": "B608",
         "path": "src/orderflow/pipeline.py",
-        "line": 242,
-        "snippet_sha256": "df486fc625a6dc2239188c33ae1ea39eed9bf540dcd300a93776e36f3f4033da"
+        "line": 248,
+        "snippet_sha256": "7e5f6b886a714bd240f6a428d8226dd69c3dea68d98db4ba74bc108e67c9d855"
       },
       "scanner_message": "Possible SQL injection vector through string-based query construction.",
       "disposition": "reviewed bounded call site; retained without suppression",
@@ -83,8 +83,8 @@
       "signature": {
         "test_id": "B608",
         "path": "src/orderflow/pipeline.py",
-        "line": 243,
-        "snippet_sha256": "5cdabf655c07c8b596530c39fb883d1a77762a790f2a7d44246d218cf4b84be4"
+        "line": 249,
+        "snippet_sha256": "164bfd478584b93ac44bd09b331c80c07d37f6581bdeb075cd399d151de297b5"
       },
       "scanner_message": "Possible SQL injection vector through string-based query construction.",
       "disposition": "reviewed bounded call site; retained without suppression",
@@ -94,8 +94,8 @@
       "signature": {
         "test_id": "B608",
         "path": "src/orderflow/pipeline.py",
-        "line": 244,
-        "snippet_sha256": "b5b00e77fe34d021b9477ce0a5d21b7ffad838c2fed8fc969c5efe60c0baf62a"
+        "line": 250,
+        "snippet_sha256": "386d90c8601f1691776777b06fb9da1347c2c2663d86558a3b488d4f7a2e4970"
       },
       "scanner_message": "Possible SQL injection vector through string-based query construction.",
       "disposition": "reviewed bounded call site; retained without suppression",
@@ -105,8 +105,8 @@
       "signature": {
         "test_id": "B608",
         "path": "src/orderflow/pipeline.py",
-        "line": 245,
-        "snippet_sha256": "e7249aa75f45eadf414d4918019d7306b11455519115e4ab3bcc3a1618238201"
+        "line": 251,
+        "snippet_sha256": "315cc1cb0bc560d35610dc34a4ddf2bae9138612743906baea9c33a2fecfa7bf"
       },
       "scanner_message": "Possible SQL injection vector through string-based query construction.",
       "disposition": "reviewed bounded call site; retained without suppression",
@@ -116,8 +116,8 @@
       "signature": {
         "test_id": "B608",
         "path": "src/orderflow/service.py",
-        "line": 113,
-        "snippet_sha256": "7a94f47ca01a9cc4a3d0d0bdce8f0486e079d400a6f995696079fbed28c54e7e"
+        "line": 144,
+        "snippet_sha256": "fe1ca3e0e43201ae05678d0565db779019545639fdb526a226f1b2cc1aeb8621"
       },
       "scanner_message": "Possible SQL injection vector through string-based query construction.",
       "disposition": "reviewed bounded call site; retained without suppression",
@@ -127,8 +127,8 @@
       "signature": {
         "test_id": "B608",
         "path": "src/orderflow/service.py",
-        "line": 267,
-        "snippet_sha256": "02f3ba12c657abbedcc72923110db152ee4f4f172200b8b1cc54aea88792e539"
+        "line": 298,
+        "snippet_sha256": "0f85ac777739db08cb2e4b7d83c85bdd62218a81a9279fd26ac0147c0dd0f981"
       },
       "scanner_message": "Possible SQL injection vector through string-based query construction.",
       "disposition": "reviewed bounded call site; retained without suppression",
@@ -138,8 +138,8 @@
       "signature": {
         "test_id": "B608",
         "path": "src/orderflow/service.py",
-        "line": 288,
-        "snippet_sha256": "e2e1810c32984e53a21f2d01000aa4b9d6ad8d86a28cd019ea689cef8f159e74"
+        "line": 319,
+        "snippet_sha256": "cf1b324507d5ec6103c349b5abd622f570b16eac8f0ddc8d3a0a48d2f6c8cdd2"
       },
       "scanner_message": "Possible SQL injection vector through string-based query construction.",
       "disposition": "reviewed bounded call site; retained without suppression",
@@ -150,8 +150,8 @@
     "scripts/recovery_check.py": "fe6362e2e23427f9ec5d07e7c8e6447e53129ac3c69c8cdc526717c8836fc4d8",
     "scripts/run_tests.py": "584b5c6fa5e99a98426f5436f4e4e36e52c6a8cd7c6f3b465bb629d74ba4ab1b",
     "scripts/security_audit.py": "8abd49d85790ea96e6717086c7c20f45976940688736d89d4e4205417754a218",
-    "src/orderflow/pipeline.py": "207a75a8970c4771e6dc2cc19ebab21d3ca8fbe06bfacafc3e0d680050f73cee",
-    "src/orderflow/service.py": "23bbb60a425729d6a53132b513c0b2220256a031f2535ad1b9bc44a3484ad90a"
+    "src/orderflow/pipeline.py": "238c07f44e7b7b11343794f1f209f425aebe727c3702bcb066d3551cf5b2eb40",
+    "src/orderflow/service.py": "c9b2bfd0605441e4ae44a6dd9849733baff518106f43a1d0ddc5d7647093ca3f"
   },
   "low_category_assessments": [
     {

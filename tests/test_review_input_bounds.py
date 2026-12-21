@@ -29,6 +29,12 @@ def bounded_api(monkeypatch):
         api.app.dependency_overrides.update(overrides)
 
 
+@pytest.mark.parametrize("method", ["GET", "HEAD", "OPTIONS"])
+def test_auth_read_methods_reject_request_bodies(bounded_api, method):
+    assert bounded_api.request(method, "/auth/get-session", content=b"data").status_code == 400
+    assert bounded_api.request(method, "/auth/get-session", headers={"Transfer-Encoding": "chunked"}).status_code == 400
+
+
 @pytest.mark.parametrize("timestamp", EXTREME_TIMESTAMPS)
 def test_utc_conversion_overflow_is_an_ingress_422(bounded_api, timestamp):
     body = {"tenant_id": TENANT, "source_event_id": "overflow-fixture", "partition_key": "product:P1",

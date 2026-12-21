@@ -1,11 +1,11 @@
-FROM node:26.13.1-slim AS dashboard
+FROM node:26.13.1-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS dashboard
 WORKDIR /build
 COPY dashboard/package*.json ./
 RUN npm ci
 COPY dashboard/ ./
 RUN npm run build
 
-FROM python:3.12.14-slim
+FROM python:3.12.14-slim@sha256:f77ac9e44ae96ef2c90b8053ea08c31f8be030f824196b0ae4db6d462c84e51f
 RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade \
     apt ca-certificates libapt-pkg7.0 libc-bin libc6 liblzma5 libpcre2-8-0 \
     libssl3t64 openssl openssl-provider-legacy zlib1g \

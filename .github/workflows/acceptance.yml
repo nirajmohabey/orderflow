@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 35
     services:
       postgres:
-        image: postgres:17.12
+        image: postgres:17.12@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
         env:
           POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
           POSTGRES_DB: postgres
@@ -42,12 +42,12 @@ jobs:
           node-version: 26.13.1
       - name: Install locked app and separate batch environments
         run: |
-          python -m pip install uv==0.11.25
+          python -m pip install --require-hashes -r infra/requirements-uv.lock
           uv sync --frozen
           uv venv .venv-dbt --python 3.12.14
           uv pip install --python .venv-dbt/bin/python --require-hashes -r warehouse/requirements-dbt.lock
           uv venv .venv-airflow --python 3.12.14
-          uv pip install --python .venv-airflow/bin/python -r orchestration/requirements-airflow.in --constraint orchestration/constraints-hardened-3.12.txt
+          uv pip install --python .venv-airflow/bin/python --require-hashes -r orchestration/requirements-airflow.lock
           uv pip check --python .venv-dbt/bin/python
           uv pip check --python .venv-airflow/bin/python
       - name: Provision fresh CI identities without Windows cluster bootstrap
@@ -72,7 +72,7 @@ jobs:
             client_dir="$GITHUB_WORKSPACE/.runtime/pg-clients"
             mkdir -p "$client_dir"
             for command in pg_dump pg_restore; do
-              printf '#!/usr/bin/env bash\nset -euo pipefail\nexec docker run --rm --network host --user "$(id -u):$(id -g)" -e PGPASSWORD --mount "type=bind,src=$GITHUB_WORKSPACE,dst=$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE" postgres:17.12 %s "$@"\n' "$command" > "$client_dir/$command"
+              printf '#!/usr/bin/env bash\nset -euo pipefail\nexec docker run --rm --network host --user "$(id -u):$(id -g)" -e PGPASSWORD --mount "type=bind,src=$GITHUB_WORKSPACE,dst=$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE" postgres:17.12@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a %s "$@"\n' "$command" > "$client_dir/$command"
               chmod 700 "$client_dir/$command"
             done
             "$client_dir/pg_dump" --version
@@ -100,7 +100,7 @@ jobs:
       - name: Full static findings and reviewed call-site gate
         run: |
           uv venv .venv-audit --python 3.12.14
-          uv pip install --python .venv-audit/bin/python bandit==1.9.4 ruff==0.17.6
+          uv pip install --python .venv-audit/bin/python --require-hashes -r infra/requirements-audit.lock
           .venv-audit/bin/python scripts/static_audit.py
       - name: Build dashboard and inspect actual browser flows
         working-directory: dashboard
@@ -137,7 +137,7 @@ jobs:
           python-version: 3.12.14
       - name: Install locked inspection client and generate ignored fixture secrets
         run: |
-          python -m pip install uv==0.11.25
+          python -m pip install --require-hashes -r infra/requirements-uv.lock
           uv sync --frozen
           .venv/bin/python scripts/docker_env.py
       - name: Build shipped images and verify the owned Compose stack

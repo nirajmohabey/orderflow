@@ -70,16 +70,28 @@ async def request_boundaries(request, call_next):
         length = request.headers.get("content-length", "")
         if length and (not length.isascii() or not length.isdecimal() or len(length) > 10 or int(length) > settings.max_body_bytes):
             raise service.DomainError(413, "body_too_large", "The request body exceeds the configured byte limit.")
+        auth_route = request.url.path == "/auth" or request.url.path.startswith("/auth/")
+        if auth_route and request.method in {"GET", "HEAD", "OPTIONS"}:
+            if int(length or 0) or "transfer-encoding" in request.headers:
+                raise service.DomainError(400, "unexpected_body", "This request must have no body.")
+            async with asyncio.timeout(settings.body_timeout):
+                async for chunk in request.stream():
+                    if chunk:
+                        raise service.DomainError(400, "unexpected_body", "This request must have no body.")
+            request.state.auth_body = b""
         if request.method in {"POST", "PUT", "PATCH"}:
             if request.headers.get("content-type", "").split(";", 1)[0].lower() != "application/json":
                 raise service.DomainError(415, "unsupported_media_type", "API bodies require application/json.")
             body = bytearray()
+            ceiling = min(settings.max_body_bytes, neon_auth.MAX_PROXY_REQUEST) if auth_route else settings.max_body_bytes
             async with asyncio.timeout(settings.body_timeout):
                 async for chunk in request.stream():
-                    if len(chunk) > settings.max_body_bytes - len(body):
+                    if len(chunk) > ceiling - len(body):
                         raise service.DomainError(413, "body_too_large", "The request body exceeds the configured byte limit.")
                     body.extend(chunk)
             request._body = bytes(body)
+            if auth_route:
+                request.state.auth_body = request._body
             try:
                 strict_json(request._body)
             except (ValueError, UnicodeError, RecursionError):

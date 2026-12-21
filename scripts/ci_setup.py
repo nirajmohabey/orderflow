@@ -47,11 +47,12 @@ def main():
             'ODF_TEST_DATABASE_URL':dsn('orderflow_app','orderflow_test'),'ODF_ADMIN_TEST_DATABASE_URL':dsn(url.username,'orderflow_test'),
             'ODF_DBT_DATABASE_URL':dsn('orderflow_transform','orderflow'),'ODF_DBT_EXECUTABLE':str(ROOT/'.venv-dbt/bin/dbt'),
             'ODF_WORKER_TENANTS':','.join(t['tenant_id'] for t in metadata['tenants']),'ODF_OBJECT_ROOT':str(ROOT/'artifacts/objects')}
-    runtime=ROOT/'.runtime';runtime.mkdir(exist_ok=True)
-    (ROOT/'.env').write_text('\n'.join(k+'='+v for k,v in values.items())+'\n',encoding='utf-8')
-    (runtime/'ci-secrets.json').write_text(json.dumps({'airflow_database_url':dsn('orderflow_airflow','orderflow_airflow')}),encoding='utf-8')
+    from orderflow.private_files import private_dir, write_private
+    runtime = private_dir(ROOT / '.runtime')
+    write_private(ROOT/'.env', '\n'.join(k+'='+v for k,v in values.items())+'\n')
+    write_private(runtime/'ci-secrets.json', json.dumps({'airflow_database_url':dsn('orderflow_airflow','orderflow_airflow')}))
     keys={source['source_id']:secrets.token_urlsafe(36) for source in metadata['sources']}
-    (runtime/'source-keys.json').write_text(json.dumps(keys),encoding='utf-8')
+    write_private(runtime/'source-keys.json', json.dumps(keys))
     os.environ.update(values)
     from orderflow.db import migrate,seed
     migrate(values['ODF_ADMIN_DATABASE_URL'])
