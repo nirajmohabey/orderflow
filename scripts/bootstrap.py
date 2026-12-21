@@ -15,6 +15,9 @@ import psycopg
 from psycopg import sql
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'src'))
+from orderflow.private_files import private_dir, private_open, protect, write_private
+
 RUNTIME = ROOT / '.runtime'
 PORT = 55449
 
@@ -30,7 +33,7 @@ def executable(name):
 def run(arguments):
     # Windows PostgreSQL's detached helper inherits standard handles. A pipe
     # would keep communicate() waiting after pg_ctl itself has exited.
-    with (RUNTIME / 'bootstrap-command.log').open('ab') as output:
+    with private_open(RUNTIME / 'bootstrap-command.log', 'ab') as output:
         result = subprocess.run(arguments, cwd=ROOT, stdin=subprocess.DEVNULL,
                                 stdout=output, stderr=subprocess.STDOUT,
                                 creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
@@ -42,29 +45,30 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--provision-only', action='store_true')
     args = parser.parse_args()
-    RUNTIME.mkdir(parents=True, exist_ok=True)
-    data = (RUNTIME / 'postgres').resolve()
+    private_dir(RUNTIME)
+    data = RUNTIME / 'postgres'
+    if data.exists(): protect(data, directory=True)
     marker = RUNTIME / 'cluster.json'
     credentials = RUNTIME / 'local-credentials.json'
     envfile = ROOT / '.env'
     if data.exists() and not marker.exists():
         raise RuntimeError('Existing unrecognized PostgreSQL data directory preserved; no changes made')
     if marker.exists():
-        saved = json.loads(marker.read_text(encoding='utf-8'))
+        saved = json.loads(protect(marker).read_text(encoding='utf-8'))
         if saved != {'data_directory': str(data), 'port': PORT, 'project_root': str(ROOT)}:
             raise RuntimeError('Cluster ownership marker mismatch; no changes made')
     else:
-        marker.write_text(json.dumps({'data_directory':str(data),'port':PORT,'project_root':str(ROOT)}), encoding='utf-8')
+        write_private(marker, json.dumps({'data_directory':str(data),'port':PORT,'project_root':str(ROOT)}))
     if credentials.exists():
-        keys = json.loads(credentials.read_text(encoding='utf-8'))
+        keys = json.loads(protect(credentials).read_text(encoding='utf-8'))
     else:
         if data.exists() or envfile.exists():
             raise RuntimeError('Existing configuration preserved; missing local credential registry')
         keys = {name:secrets.token_urlsafe(36) for name in ('admin','app','transform','jwt')}
-        credentials.write_text(json.dumps(keys), encoding='utf-8')
+        write_private(credentials, json.dumps(keys))
     if not (data / 'PG_VERSION').exists():
         password_file = RUNTIME / 'init-password'
-        password_file.write_text(keys['admin'], encoding='utf-8')
+        write_private(password_file, keys['admin'])
         try:
             run([executable('initdb'), '-D', str(data), '-U', 'postgres', '--encoding=UTF8', '--locale=C',
                  '--auth-local=trust', '--auth-host=scram-sha-256', '--pwfile='+str(password_file)])
@@ -100,17 +104,17 @@ def main():
                    'ODF_DBT_DATABASE_URL':url('orderflow_transform',keys['transform'],'orderflow')})
     if envfile.exists():
         from dotenv import dotenv_values
-        current = dotenv_values(envfile)
+        current = dotenv_values(protect(envfile))
         if any(current.get(k) != v for k,v in values.items()):
             raise RuntimeError('Existing .env differs from this local cluster; preserved without overwrite')
     else:
-        envfile.write_text('\n'.join(f'{k}={v}' for k,v in values.items())+'\n', encoding='utf-8')
+        write_private(envfile, '\n'.join(f'{k}={v}' for k,v in values.items())+'\n')
     source_key_file = RUNTIME / 'source-keys.json'
     if source_key_file.exists():
-        source_keys = json.loads(source_key_file.read_text(encoding='utf-8'))
+        source_keys = json.loads(protect(source_key_file).read_text(encoding='utf-8'))
     else:
         source_keys = {s['source_id']:secrets.token_urlsafe(36) for s in metadata['sources']}
-        source_key_file.write_text(json.dumps(source_keys), encoding='utf-8')
+        write_private(source_key_file, json.dumps(source_keys))
     if not args.provision_only:
         os.environ.update(values)
         from orderflow.db import migrate, seed

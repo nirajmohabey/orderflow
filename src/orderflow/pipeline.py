@@ -15,6 +15,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 
 from .connectors import ConnectorError, MAX_CSV_BYTES, parse_inventory
+from .private_files import private_dir, private_open, write_private
 from .db import get_engine, primitive, tenant_transaction
 from .objects import LocalObjectStore, PostgresObjectStore, ObjectError
 
@@ -155,6 +156,8 @@ def stage_daily(tenant_id, source_id, start, end, oracle_path, *, store=None, fa
                 if prior and prior['manifest'] is not None: return {"tenant_id":tenant_id,"run_id":run_id}
                 if prior and prior['status']!='staging': raise PipelineError("candidate_not_staged")
                 if prior is None:
+                    if lease and conn.execute(text("SELECT count(*) FROM orderflow.report_candidates WHERE tenant_id=:t"), p).scalar_one() >= 100:
+                        raise PipelineError("report_capacity")
                     conn.execute(text("""INSERT INTO orderflow.report_candidates(tenant_id,run_id,status,oracle_sha256,project_sha256)
                         VALUES(:t,:r,'staging',:oracle,:project)"""), {**p, "oracle": hashlib.sha256(encoded(oracle)).hexdigest(), "project": _project_hash()})
                     conn.execute(text("""INSERT INTO orderflow.pipeline_expectations(tenant_id,run_id,order_total_minor,order_count,currency)
@@ -168,6 +171,9 @@ def stage_daily(tenant_id, source_id, start, end, oracle_path, *, store=None, fa
                         (tenant_id,run_id,entity_type,entity_id,entity_version,source_id,event_id,effective_at,payload)
                         SELECT tenant_id,:r,entity_type,entity_id,entity_version,source_id,event_id,effective_at,payload
                         FROM orderflow.entity_revisions WHERE tenant_id=:t AND effective_at<:end"""), p)
+                    # Check the exact inserted snapshot before committing or writing any objects.
+                    if lease and conn.execute(text("SELECT count(*) FROM orderflow.pipeline_snapshot_rows WHERE tenant_id=:t"), p).scalar_one() > 250000:
+                        raise PipelineError("snapshot_capacity")
                 result = conn.execution_options(stream_results=True).execute(text("""SELECT tenant_id,entity_type,entity_id,entity_version,
                     source_id,event_id,effective_at,payload FROM orderflow.pipeline_snapshot_rows
                     WHERE tenant_id=:t AND run_id=:r ORDER BY entity_type,entity_id,entity_version"""), p)
@@ -176,7 +182,7 @@ def stage_daily(tenant_id, source_id, start, end, oracle_path, *, store=None, fa
                     nonlocal buffer, shard_rows
                     if not buffer: return
                     path = Path(temporary) / (str(len(files)) + ".jsonl")
-                    path.write_bytes(buffer); files.append((path, shard_rows)); buffer = bytearray(); shard_rows = 0
+                    write_private(path, buffer); files.append((path, shard_rows)); buffer = bytearray(); shard_rows = 0
                 for row in result.mappings():
                     line = encoded(dict(row)) + b"\n"
                     if len(line) > 32768: raise PipelineError("snapshot_row_too_large")
@@ -189,9 +195,9 @@ def stage_daily(tenant_id, source_id, start, end, oracle_path, *, store=None, fa
             # No database locks are held while exporting objects or calling dbt.
             prefix = f"staging/{tenant_id}/{start.date().isoformat()}/{run_id}"
             objects = []
-            for index, (path, rows) in enumerate(files):
+            for path, rows in files:
                 data = path.read_bytes(); digest_value = hashlib.sha256(data).hexdigest()
-                objects.append(store.put_immutable(f"{prefix}/revisions-{index:05d}-{digest_value}.jsonl", data).as_dict() | {"rows": rows})
+                objects.append(store.put_immutable(f"revisions/{tenant_id}/{digest_value}.jsonl", data).as_dict() | {"rows": rows})
             if fault: fault("after_raw_export", run_id)
             manifest = {"schema_version": 1, "tenant_id": tenant_id, "run_id": run_id, "report_owner_source_id": source_id,
                         "participating_authorities": primitive(authorities), "interval_start": primitive(start), "interval_end": primitive(end),
@@ -273,6 +279,19 @@ def _dbt_failure_diagnostic(path,phase,exit_code,environment):
             'project_sha256':_project_hash(),'scope':'Private bounded execution diagnostic; known environment credentials redacted. Not a quality pass.'}
 
 
+def _drop_build_tables(build_id):
+    from psycopg import sql
+    names = ("order_facts", "product_history", "stg_revisions", "expectations", "expected_orders")
+    with get_engine(os.environ["ODF_DBT_DATABASE_URL"]).begin() as conn:
+        cursor = conn.connection.driver_connection.cursor()
+        with cursor:
+            cursor.execute("SET LOCAL lock_timeout='5s'")
+            for name in names:
+                for suffix in ("", "__dbt_tmp", "__dbt_backup"):
+                    relation = name + "_" + UUID(str(build_id)).hex + suffix
+                    cursor.execute(sql.SQL("DROP TABLE IF EXISTS orderflow_warehouse.{}").format(sql.Identifier(relation)))
+
+
 def check_daily(tenant_id, run_id, *, store=None, test_corrupt_total=False, fault=None, lease=None, build_id=None):
     store = store or object_store(tenant_id); run_id = str(UUID(str(run_id))); tenant_id = str(UUID(str(tenant_id)))
     candidate = _candidate(tenant_id, run_id)
@@ -280,6 +299,7 @@ def check_daily(tenant_id, run_id, *, store=None, test_corrupt_total=False, faul
     if candidate["status"] != "staging" or not candidate["manifest"]: raise PipelineError("candidate_not_staged")
     if test_corrupt_total and os.environ.get("ODF_APP_ENV") != "local": raise PipelineError("test_fault_disabled")
     temporary_work=None
+    cleanup_build = None
     try:
         original = candidate["manifest"]; source = original["source"]; ref = original["source_manifest_object"]
         if store.get(ref["key"], expected_sha256=ref["sha256"]) != encoded(source): raise PipelineError("source_manifest_mismatch")
@@ -297,7 +317,7 @@ def check_daily(tenant_id, run_id, *, store=None, test_corrupt_total=False, faul
             temporary_work=tempfile.TemporaryDirectory(prefix="orderflow-dbt-"+build_id+"-")
             work=Path(temporary_work.name)
         else:
-            work=ROOT/".runtime/dbt"/build_id;work.mkdir(parents=True,exist_ok=True)
+            work = private_dir(private_dir(private_dir(ROOT / ".runtime") / "dbt") / build_id)
         executable = os.environ.get("ODF_DBT_EXECUTABLE", str(ROOT / ".venv-dbt" / ("Scripts/dbt.exe" if os.name=="nt" else "bin/dbt")))
         command_prefix=[executable]
         if os.environ.get("VERCEL")=="1" or os.environ.get("ODF_SERVERLESS")=="true":
@@ -309,7 +329,8 @@ def check_daily(tenant_id, run_id, *, store=None, test_corrupt_total=False, faul
                        "--profiles-dir", str(ROOT/"warehouse"), "--target-path", str(work), "--vars",
                        json.dumps({"tenant_id": tenant_id, "run_id": run_id, "build_id":build_id, "test_corrupt_total": bool(test_corrupt_total)})]
             environment=_dbt_environment(tenant_id)
-            with (work/(phase+".log")).open("wb") as output:
+            cleanup_build = build_id
+            with private_open(work / (phase + ".log"), "wb") as output:
                 completed = subprocess.run(command, stdout=output, stderr=subprocess.STDOUT, env=environment, timeout=90 if lease else 180)
             path = work/"run_results.json"
             results = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
@@ -349,7 +370,11 @@ def check_daily(tenant_id, run_id, *, store=None, test_corrupt_total=False, faul
         if getattr(error,"code",None)!="job_lease_lost": fail_run(tenant_id, run_id, "dbt_or_artifact_check_failed",lease=lease)
         raise
     finally:
-        if temporary_work is not None:temporary_work.cleanup()
+        try:
+            if cleanup_build is not None:
+                _drop_build_tables(cleanup_build)
+        finally:
+            if temporary_work is not None:temporary_work.cleanup()
 
 
 def _publish_daily(tenant_id, run_id, *, fault=None, lease=None):

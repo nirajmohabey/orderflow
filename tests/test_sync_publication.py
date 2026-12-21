@@ -99,15 +99,15 @@ def test_same_job_and_delta_receipt(report, bad_receipt):
         commands.append(command)
         if command == "get":
             assert args == ("45",)
-            return {"settings": {"parameters": [{"name": "publication_json"}, {"name": "mode"}],
+            return {"settings": {"parameters": [{"name": "publication_id"}],
                                  "tasks": [{"task_key": bridge.TASK, "notebook_task":
                                             {"notebook_path": "/Workspace/Users/reader/databricks/orderflow_job"}}]}}
         if command == "run-now":
             assert args[:2] == ("--no-wait", "--json")
             paths.append(Path(args[2][1:]))
             request = json.loads(paths[0].read_bytes())
-            assert request["job_id"] == 45 and request["job_parameters"]["mode"] == "publication"
-            assert json.loads(request["job_parameters"]["publication_json"]) == payload
+            assert request["job_id"] == 45 and request["job_parameters"] == {"publication_id": digest}
+            assert "order_facts" not in paths[0].read_text()
             return {"run_id": 998}
         if command == "get-run":
             assert args == ("998",)

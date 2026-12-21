@@ -7,6 +7,8 @@ import re
 from typing import Protocol
 from uuid import uuid4
 
+from .private_files import private_dir, private_open, protect
+
 MAX_OBJECT_BYTES = 8 * 1024 * 1024
 
 
@@ -51,11 +53,15 @@ class LocalObjectStore:
     kind = "local"
 
     def __init__(self, root):
-        self.root = Path(root).resolve()
-        self.root.mkdir(parents=True, exist_ok=True)
+        self.root = private_dir(root).resolve()
 
     def _path(self, key):
-        path = (self.root / validate_key(key)).resolve()
+        path = self.root
+        for part in validate_key(key).split("/"):
+            path = path / part
+            if path.is_symlink() or path.is_junction():
+                raise ObjectError("Object path is a link")
+        path = path.resolve()
         compared=_windows_comparison_path(path) if os.name=="nt" else path
         root=_windows_comparison_path(self.root) if os.name=="nt" else self.root
         if not compared.is_relative_to(root):
@@ -65,7 +71,7 @@ class LocalObjectStore:
     def get(self, key, *, expected_sha256=None):
         path = self._path(key)
         try:
-            if path.stat().st_size > MAX_OBJECT_BYTES:
+            if protect(path).stat().st_size > MAX_OBJECT_BYTES:
                 raise ObjectError("Object exceeds the byte limit")
             with path.open("rb") as source:
                 data = source.read(MAX_OBJECT_BYTES + 1)
@@ -79,12 +85,14 @@ class LocalObjectStore:
         if not isinstance(data, bytes) or len(data) > MAX_OBJECT_BYTES:
             raise ObjectError("Object exceeds the byte limit")
         path = self._path(key)
-        path.parent.mkdir(parents=True, exist_ok=True)
+        parent = self.root
+        for part in key.split("/")[:-1]:
+            parent = private_dir(parent / part)
         path = self._path(key)  # Recheck after creating parents.
         digest = hashlib.sha256(data).hexdigest()
         temporary = path.parent / (".staging-" + uuid4().hex)
         try:
-            with temporary.open("xb") as output:
+            with private_open(temporary) as output:
                 output.write(data)
                 output.flush()
                 os.fsync(output.fileno())
@@ -169,6 +177,12 @@ class PostgresObjectStore:
         if not isinstance(data,bytes) or len(data)>MAX_OBJECT_BYTES: raise ObjectError("Object exceeds the byte limit")
         digest = hashlib.sha256(data).hexdigest()
         with tenant_transaction(self.tenant_id,role="pipeline") as conn:
+            conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"), {"key": self.tenant_id + ":objects"})
+            used = conn.execute(text("""SELECT coalesce(sum(octet_length(content)),0)
+                FROM orderflow.stored_objects WHERE tenant_id=:t AND object_key<>:key"""),
+                {"t": self.tenant_id, "key": key}).scalar_one()
+            if used + len(data) > 256 * 1024**2:
+                raise ObjectError("Retained objects reached the tenant budget")
             conn.execute(text("INSERT INTO orderflow.stored_objects(tenant_id,object_key,sha256,content) VALUES(:t,:k,:h,:v) ON CONFLICT DO NOTHING"),
                          {"t":self.tenant_id,"k":key,"h":digest,"v":data})
             existing = conn.execute(text("SELECT sha256,content FROM orderflow.stored_objects WHERE tenant_id=:t AND object_key=:k"),

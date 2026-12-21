@@ -85,10 +85,10 @@ def submit_and_verify(job_id, payload, digest, call):
     parameters = {param["name"] for param in settings.get("parameters", [])}
     if (len(tasks) != 1 or tasks[0]["task_key"] != TASK
             or Path(tasks[0].get("notebook_task", {}).get("notebook_path", "")).stem != "orderflow_job"
-            or not {"mode", "publication_json"} <= parameters):
+            or parameters != {"publication_id"}):
         raise SyncError("The target job does not match the deployed OrderFlow publication notebook")
     request = compact({"job_id": job_id, "idempotency_token": str(uuid4()),
-                       "job_parameters": {"mode": "publication", "publication_json": compact(payload)}})
+                       "job_parameters": {"publication_id": digest}})
     if len(request.encode("ascii")) > 8192:
         raise SyncError("The complete Databricks run request exceeds the 8 KiB sync limit")
     with tempfile.TemporaryDirectory(prefix="orderflow-publish-") as folder:

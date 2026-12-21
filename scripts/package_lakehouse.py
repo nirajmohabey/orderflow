@@ -1,5 +1,6 @@
 """Package the OrderFlow Databricks job and its optional fixture replay."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -10,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def build(output: Path):
     sequence = json.loads((ROOT / "fixtures/expected_state.json").read_text(encoding="utf-8"))["sequence"]
     files = [
-        "LICENSE", "databricks.yml", "databricks/README.md", "databricks/orderflow_job.py",
+        "LICENSE", "databricks.yml", "databricks/README.md", "databricks/orderflow_job.py", "databricks/fixture_job.py",
         "databricks/lakehouse.py", "databricks/publication.py", "databricks/reference.json", "databricks/late_orders.jsonl",
         "fixtures/expected_state.json", "fixtures/seed_metadata.json",
         "src/orderflow/__init__.py", "src/orderflow/schemas.py",
@@ -32,4 +33,6 @@ def build(output: Path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    build(parser.parse_args().output)
+    package = parser.parse_args().output
+    build(package)
+    print(hashlib.sha256(package.read_bytes()).hexdigest())

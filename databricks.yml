@@ -8,9 +8,12 @@ sync:
     - src/orderflow
 
 variables:
-  catalog:
-    description: Unity Catalog catalog where you can create the dedicated OrderFlow schema.
-    default: workspace
+  publisher:
+    description: Job owner with read access to the publisher secret scope and publication schema.
+  fixture_runner:
+    description: Separate user restricted to the fixture scope and schema.
+  operator:
+    description: User permitted to start publication runs.
 
 targets:
   free:
@@ -19,14 +22,16 @@ targets:
 resources:
   jobs:
     orderflow_replay:
-      name: OrderFlow — publish reconciled orders to Delta
-      description: On-demand publication of complete PostgreSQL and dbt order reports from OrderFlow.
+      name: OrderFlow publication
+      run_as:
+        user_name: ${var.publisher}
+      permissions:
+        - user_name: ${var.operator}
+          level: CAN_MANAGE_RUN
       max_concurrent_runs: 1
       timeout_seconds: 1200
       parameters:
-        - name: mode
-          default: publication
-        - name: publication_json
+        - name: publication_id
           default: ""
       environments:
         - environment_key: serverless
@@ -37,6 +42,18 @@ resources:
           environment_key: serverless
           notebook_task:
             notebook_path: ./databricks/orderflow_job.py
-            base_parameters:
-              catalog: ${var.catalog}
-              files_root: ${workspace.file_path}
+    orderflow_fixture:
+      name: OrderFlow fixture replay
+      run_as:
+        user_name: ${var.fixture_runner}
+      max_concurrent_runs: 1
+      timeout_seconds: 1200
+      environments:
+        - environment_key: serverless
+          spec:
+            environment_version: "4"
+      tasks:
+        - task_key: fixture_replay
+          environment_key: serverless
+          notebook_task:
+            notebook_path: ./databricks/fixture_job.py

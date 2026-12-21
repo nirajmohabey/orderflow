@@ -1,35 +1,27 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # OrderFlow publications
-# MAGIC Publish a checked OrderFlow report to Delta. Explicit fixture mode runs the regression replay.
+# MAGIC # Publish the current tenant-bound OrderFlow report
 
 # COMMAND ----------
 import json
 from pathlib import Path
 import sys
 
-dbutils.widgets.text("files_root", "")
-dbutils.widgets.text("catalog", "workspace")
-dbutils.widgets.text("mode", "publication")
-dbutils.widgets.text("publication_json", "")
-root = Path(dbutils.widgets.get("files_root"))
-if not root.is_absolute():
-    raise ValueError("Run the deployed orderflow_replay job so that files_root points at the bundle")
-if not str(root).startswith("/Workspace/"):
-    root = Path("/Workspace") / root.relative_to("/")
+# The deployment owner controls import paths and the export destination. The
+# runner supplies only the expected publication digest, never rows or URLs.
+dbutils.widgets.text("publication_id", "")
+publication_id = dbutils.widgets.get("publication_id")
+scope = "orderflow-publisher"
+root = Path(dbutils.secrets.get(scope, "files-root"))
+if not root.is_absolute() or not root.is_relative_to("/Workspace") or ".." in root.parts:
+    raise ValueError("Configure an absolute workspace bundle root")
 sys.path[:0] = [str(root / "databricks"), str(root / "src")]
-namespace = dbutils.widgets.get("catalog") + ".orderflow_lakehouse"
-mode = dbutils.widgets.get("mode")
-publication_json = dbutils.widgets.get("publication_json")
-if mode == "publication" and publication_json:
-    from publication import publish
-    summary = publish(spark, namespace, publication_json)
-elif mode == "fixture" and not publication_json:
-    from lakehouse import run
-    result = run(spark, namespace, root / "fixtures")
-    display(spark.table(f"{namespace}.gold_order_facts").orderBy("tenant_id", "entity_id"))
-    summary = {key: result[key] for key in
-               ("arrivals", "bronze_events", "revision_count", "quarantine_count", "tenant_totals")}
-else:
-    raise ValueError("Supply publication_json for publication mode, or select fixture mode with no publication")
+from publication import fetch_publication, publish
+
+publication_json = fetch_publication(
+    publication_id, dbutils.secrets.get(scope, "origin"),
+    dbutils.secrets.get(scope, "tenant"), dbutils.secrets.get(scope, "export-token"),
+)
+namespace = dbutils.secrets.get(scope, "catalog") + ".orderflow_lakehouse"
+summary = publish(spark, namespace, publication_json)
 dbutils.notebook.exit(json.dumps(summary))

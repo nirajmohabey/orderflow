@@ -62,6 +62,14 @@ def enqueue_request(principal,kind,payload,key):
         else:
             count=conn.execute(text("SELECT count(*) FROM orderflow.hosted_jobs WHERE tenant_id=:t AND kind!='drain' AND created_at>clock_timestamp()-interval '1 day'"),{"t":principal.tenant_id}).scalar_one()
             if count>=20:raise DomainError(429,"job_budget_exceeded","The daily hosted job budget was reached.")
+            retained = conn.execute(text("""SELECT
+                (SELECT count(*) FROM orderflow.hosted_jobs WHERE tenant_id=:t AND kind!='drain'),
+                (SELECT count(*) FROM orderflow.report_candidates WHERE tenant_id=:t),
+                (SELECT count(*) FROM orderflow.pipeline_snapshot_rows WHERE tenant_id=:t),
+                (SELECT coalesce(sum(octet_length(content)),0) FROM orderflow.stored_objects WHERE tenant_id=:t)
+                """), {"t": principal.tenant_id}).one()
+            if retained[0] >= 200 or retained[1] >= 100 or retained[2] >= 250000 or retained[3] >= 256 * 1024**2:
+                raise DomainError(429, "job_capacity", "Retained reports reached the tenant budget.")
             conn.execute(text("INSERT INTO orderflow.hosted_jobs(tenant_id,job_id,kind,payload,payload_sha256) VALUES(:t,:j,:kind,CAST(:p AS jsonb),:h) ON CONFLICT DO NOTHING"),
                          {"t":principal.tenant_id,"j":job,"kind":kind,"p":body,"h":digest})
             actual=conn.execute(text("SELECT kind,payload_sha256 FROM orderflow.hosted_jobs WHERE tenant_id=:t AND job_id=:j"),{"t":principal.tenant_id,"j":job}).one()

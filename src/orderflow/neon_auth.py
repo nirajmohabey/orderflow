@@ -176,7 +176,7 @@ async def proxy(request,path,settings):
     origin=request.headers.get("origin")
     if request.method=="POST" and (not origin or origin.rstrip("/") not in settings.allowed_origins):
         return Response(status_code=403)
-    body=await request.body()
+    body=request.state.auth_body
     if len(body)>MAX_PROXY_REQUEST: return Response(status_code=413)
     if body:
         try: value=json.loads(body)

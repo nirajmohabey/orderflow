@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 300
     services:
       postgres:
-        image: postgres:17.12
+        image: postgres:17.12@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
         env:
           POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
           POSTGRES_DB: postgres
@@ -37,7 +37,7 @@ jobs:
         with: {python-version: "3.12.14"}
       - name: Install the frozen application
         run: |
-          python -m pip install uv==0.11.25
+          python -m pip install --require-hashes -r infra/requirements-uv.lock
           uv sync --frozen
           uv pip check --python .venv/bin/python
       - name: Initialize only the owned local CI service

@@ -193,3 +193,9 @@ rejected mutation. Source connections were read-only; the temporary database
 and private dump were removed. Managed authentication, warehouse and evaluation
 schemas were excluded. This does not establish provider PITR, complete account
 recovery, cross-region failover or a recovery-time guarantee.
+
+## Retained data limits
+
+Event admission serializes per tenant, checks duplicates first, then limits retained events, pending work, estimated inbox bytes and partitions for the source and tenant. Identity replays remain available at capacity. Non-authoritative events have a separate source budget. Review the thresholds in service.py against expected ingestion volume and observe admission latency before rollout.
+
+Hosted job admission stops at 200 retained requests, 100 report candidates, 250,000 snapshot rows or 256 MiB of stored objects per tenant. Failed and superseded runs count. Daily snapshot shards are content-addressed within a tenant and dbt build tables are removed after use. Old tables and immutable evidence remain untouched. When capacity is reached, pause new work, archive with an approved backup and retention process, and review storage before adjusting limits. Do not automatically delete revision history, receipts or published manifests.
