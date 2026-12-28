@@ -247,10 +247,10 @@ def _model_preview(tenant_id, run_id, build_id=None):
         order_table, history_table = _relation("order_facts", build_id or run_id), _relation("product_history", build_id or run_id)
         totals = dict(conn.execute(text(f"SELECT count(*) AS order_count,coalesce(sum(total_minor),0) AS order_total_minor FROM {order_table}")).mappings().one())
         totals["product_count"] = conn.execute(text(f"SELECT count(distinct entity_id) FROM {history_table}")).scalar_one()
-        orders = [dict(row) for row in conn.execute(text(f"SELECT entity_id,entity_version,total_minor,currency,status FROM {order_table} ORDER BY entity_id LIMIT 101")).mappings()]
-        history = [dict(row) for row in conn.execute(text(f"SELECT entity_id,entity_version,valid_from,valid_to,unit_price_minor,currency FROM {history_table} ORDER BY entity_id,valid_from LIMIT 101")).mappings()]
-    return primitive({"summary": totals, "order_facts": orders[:100], "product_history": history[:100],
-                      "preview_limit": 100, "preview_truncated": len(orders)>100 or len(history)>100})
+        orders = [dict(row) for row in conn.execute(text(f"SELECT entity_id,entity_version,total_minor,currency,status FROM {order_table} ORDER BY entity_id LIMIT {PREVIEW_LIMIT + 1}")).mappings()]
+        history = [dict(row) for row in conn.execute(text(f"SELECT entity_id,entity_version,valid_from,valid_to,unit_price_minor,currency FROM {history_table} ORDER BY entity_id,valid_from LIMIT {PREVIEW_LIMIT + 1}")).mappings()]
+    return primitive({"summary": totals, "order_facts": orders[:PREVIEW_LIMIT], "product_history": history[:PREVIEW_LIMIT],
+                      "preview_limit": PREVIEW_LIMIT, "preview_truncated": len(orders)>PREVIEW_LIMIT or len(history)>PREVIEW_LIMIT})
 
 
 def _dbt_failure_diagnostic(path,phase,exit_code,environment):

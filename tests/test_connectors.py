@@ -125,7 +125,9 @@ def test_cli_source_runs_record_actual_http_acceptance_and_pre_snapshot_failure(
     from fastapi.responses import JSONResponse
     from orderflow.api import app
     from orderflow.config import ROOT
+    from orderflow.auth import Principal
     from orderflow.pipeline import read_latest_report
+    from orderflow.service import source_status
     keys=tmp_path/'private-source-keys.json';keys.write_text(json.dumps(core['keys']),encoding='utf-8')
     failed_api=FastAPI()
     @failed_api.post('/v1/sources/{source_id}/events')
@@ -141,6 +143,10 @@ def test_cli_source_runs_record_actual_http_acceptance_and_pre_snapshot_failure(
         with tenant_transaction(TENANT) as conn:
             assert conn.execute(text('SELECT status FROM orderflow.ingestion_runs WHERE run_id=:r'),{'r':run['run_id']}).scalar_one()=='succeeded'
             assert conn.execute(text('SELECT status FROM orderflow.quality_results WHERE run_id=:r'),{'r':run['run_id']}).scalar_one()=='pass'
+        # An import succeeds without publishing anything, so the source card must not call it published.
+        source=source_status(Principal(TENANT,'alpha-viewer','viewer'),CATALOG)
+        assert source['last_successful_interval_end']=='2026-11-07T00:00:00Z'
+        assert not read_latest_report(TENANT)['has_success']
         failure=subprocess.run(base+['--api-base',bad],capture_output=True,text=True,timeout=20,env=os.environ.copy())
         assert failure.returncode==2
         latest=read_latest_report(TENANT)

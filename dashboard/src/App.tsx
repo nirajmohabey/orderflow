@@ -877,7 +877,7 @@ function Sources({ items }: { items: Source[] }) {
               </dd>
             </div>
             <div>
-              <dt>Published interval end</dt>
+              <dt>Last imported interval end</dt>
               <dd>{time(s.last_successful_interval_end)}</dd>
             </div>
           </dl>
@@ -2144,7 +2144,7 @@ function ReportsPage() {
                   <p className="caption">
                     Preview capped at {d.last_good.preview_limit} rows.
                     {d.last_good.preview_truncated
-                      ? " Additional rows are present in local artifacts."
+                      ? " This report has more rows than the preview shows, so it cannot be sent to Databricks."
                       : ""}{" "}
                     Published facts describe this interval, not the live
                     overview snapshot.

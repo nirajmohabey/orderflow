@@ -2,7 +2,7 @@
 import hashlib
 
 from .db import primitive
-from .pipeline import PipelineError, encoded, timestamp
+from .pipeline import PREVIEW_LIMIT, PipelineError, encoded, timestamp
 
 
 FACT_FIELDS = ("entity_id", "entity_version", "total_minor", "currency", "status")
@@ -29,7 +29,10 @@ def project_publication(report, tenant_id):
         if hashlib.sha256(encoded(good["manifest"])).hexdigest() != good["manifest_sha256"]:
             raise PublicationExportError("OrderFlow publication manifest failed its SHA-256 check")
         if len(good["order_facts"]) != good["summary"]["order_count"]:
-            raise PublicationExportError("The report preview omits order facts; a partial report cannot be synchronized")
+            raise PublicationExportError(
+                f"The report preview holds {len(good['order_facts'])} of {good['summary']['order_count']} order facts; "
+                f"a partial report cannot be synchronized. The export supports at most {PREVIEW_LIMIT} orders"
+            )
         return {"tenant_id": str(tenant_id), **{key: good[key] for key in LINEAGE_FIELDS},
                 "interval_end": primitive(end),
                 **{key: good["summary"][key] for key in SUMMARY_FIELDS},

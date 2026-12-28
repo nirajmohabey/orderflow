@@ -69,6 +69,10 @@ WHERE outcome = 'quarantined'
 GROUP BY reason_code;
 ```
 
+## Size limit
+
+A sync sends a whole report or nothing. OrderFlow keeps up to 100 order rows in the published report, so a report with 101 or more orders is refused with the row counts in the message. The job input is also limited to 8 KiB, which long order IDs can reach before 100 rows. Sending larger reports would need a different transfer method, such as a file upload.
+
 ## How publication is checked
 
 The [recorded Free Edition runs](https://github.com/nirajmohabey/orderflow/blob/lakehouse-v1/artifacts/lakehouse/free-edition.json) include the JSON returned by the serverless notebook and the three managed Delta table names confirmed through Unity Catalog. The public report can be opened when the workspace is idle.

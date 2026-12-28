@@ -628,6 +628,15 @@ if (
             .then((n) => n > 0),
           "Null backlog is explicit",
         );
+        await check(
+          Promise.all([
+            page
+              .getByText("Last imported interval end", { exact: true })
+              .count(),
+            page.getByText("Published interval end").count(),
+          ]).then(([imported, published]) => imported > 0 && published === 0),
+          "Source cards call the import time an import, not a publication",
+        );
         await page.screenshot({
           path: path.join(OUT, "01-overview-desktop.png"),
           fullPage: true,

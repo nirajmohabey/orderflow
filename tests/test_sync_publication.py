@@ -6,7 +6,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from orderflow.pipeline import encoded
+from orderflow.pipeline import PREVIEW_LIMIT, encoded
 from orderflow.publication_export import FACT_FIELDS, PublicationExportError
 from scripts import sync_publication as bridge
 
@@ -47,6 +47,20 @@ def test_source_allowlist_and_complete_snapshot(report):
     report["last_good"]["summary"]["order_total_minor"] = 10
     with pytest.raises(bridge.SyncError, match="total"):
         bridge.select_publication(report, TENANT)
+
+
+@pytest.mark.parametrize("orders", (0, 60, 101))
+def test_a_report_is_synchronized_whole_or_not_at_all(report, orders):
+    good = report["last_good"]
+    rows = [{**good["order_facts"][0], "entity_id": f"O{n}"} for n in range(orders)]
+    good["summary"].update(order_count=orders, order_total_minor=1200 * orders)
+    good["order_facts"] = rows[:PREVIEW_LIMIT]
+    if orders > PREVIEW_LIMIT:
+        with pytest.raises(PublicationExportError, match="100 of 101 order facts.*at most 100 orders"):
+            bridge.select_publication(report, TENANT)
+    else:
+        value, _ = bridge.select_publication(report, TENANT)
+        assert [row["entity_id"] for row in value["order_facts"]] == [row["entity_id"] for row in rows]
 
 
 def test_equivalent_timestamp_encodings_preserve_digest(report):
