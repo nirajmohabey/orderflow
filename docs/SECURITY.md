@@ -12,6 +12,8 @@ The official 720-entry Airflow all-extras constraints file is preserved byte-for
 
 Package advisory matching is time-specific. It does not establish exploitability, absence of unreported issues, built-image OS safety or the security of GitHub Actions' own dependencies. Distribution/platform differences are explicit rather than collapsed into a claimed universal installation. The [OSV API](https://google.github.io/osv.dev/post-v1-querybatch/) and [official npm registry audit](https://docs.npmjs.com/cli/v11/commands/npm-audit/) receive only public package names/versions, not application data or credentials.
 
+On 2026-12-28 the CI audit matched Airflow core 3.4.0 to [GHSA-wh26-m7f7-f77g](https://github.com/advisories/GHSA-wh26-m7f7-f77g), where the connections API could return some provider credentials unmasked. The selected environment now uses Airflow 3.4.1, with task SDK 1.4.1 and PyYAML 6.0.4. The other 130 locked versions are unchanged. The snapshots described above predate this update.
+
 ## Static findings retained and reviewed
 
 Bandit 1.9.4 scans runtime code, maintenance/verification tools and the Airflow DAG with every severity retained. The captured report has **zero high, eleven medium and 45 low findings**; `bandit.json` contains all findings, and `static-triage.json` records individual medium call sites, source hashes and bounded assessments. No `nosec` suppression or severity filter was used to manufacture a zero count.
