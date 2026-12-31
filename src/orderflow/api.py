@@ -401,6 +401,20 @@ if (dist / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 
 
+@app.get("/robots.txt", include_in_schema=False)
+def robots_txt():
+    if not (dist / "robots.txt").is_file():
+        raise service.DomainError(404, "not_found", "The requested resource was not found.")
+    return FileResponse(dist / "robots.txt", media_type="text/plain")
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+def sitemap_xml():
+    if not (dist / "sitemap.xml").is_file():
+        raise service.DomainError(404, "not_found", "The requested resource was not found.")
+    return FileResponse(dist / "sitemap.xml", media_type="application/xml")
+
+
 @app.get("/favicon.svg", include_in_schema=False)
 def favicon():
     if not (dist / "favicon.svg").is_file():

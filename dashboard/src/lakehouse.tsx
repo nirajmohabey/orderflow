@@ -161,7 +161,7 @@ function Results({ report }: { report: Replay }) {
               $50 to the published total. Order O1 supplies the other $30.{" "}
               <a
                 href={repo + "/blob/main/databricks/late_orders.jsonl"}
-                onClick={() => recordDemoAction?.("source")}
+                onClick={() => recordDemoAction?.("github_source")}
               >
                 Inspect the two arrivals
               </a>
@@ -190,7 +190,7 @@ function Results({ report }: { report: Replay }) {
           order totals. Unity Catalog holds three managed Delta tables.{" "}
           <a
             href={repo + "/blob/main/artifacts/lakehouse/free-edition.json"}
-            onClick={() => recordDemoAction?.("results")}
+            onClick={() => recordDemoAction?.("github_results")}
           >
             Inspect the managed notebook results
           </a>
@@ -209,7 +209,7 @@ function Results({ report }: { report: Replay }) {
         {" · "}
         <a
           href={repo + "/actions/workflows/lakehouse.yml"}
-          onClick={() => recordDemoAction?.("runs")}
+          onClick={() => recordDemoAction?.("github_runs")}
         >
           View Docker runs in GitHub Actions
         </a>
@@ -268,7 +268,7 @@ function Lakehouse() {
           <div className="actions">
             <a
               className="primary"
-              onClick={() => recordDemoAction?.("download")}
+              onClick={() => recordDemoAction?.("github_download")}
               href={
                 repo +
                 "/releases/download/lakehouse-v2/OrderFlow-Databricks.zip"
@@ -278,7 +278,7 @@ function Lakehouse() {
             </a>
             <a
               href={repo + "/tree/main/databricks"}
-              onClick={() => recordDemoAction?.("source")}
+              onClick={() => recordDemoAction?.("github_source")}
             >
               View the source ↗
             </a>
@@ -309,7 +309,7 @@ function Lakehouse() {
                   The published results could not be loaded.{" "}
                   <a
                     href={repo + "/actions"}
-                    onClick={() => recordDemoAction?.("runs")}
+                    onClick={() => recordDemoAction?.("github_runs")}
                   >
                     Check the latest CI run.
                   </a>
