@@ -34,8 +34,11 @@ function startPortfolioDemoMetrics() {
     const query = new URLSearchParams(location.search || "");
     const sources = query.getAll("utm_source");
     const media = query.getAll("utm_medium");
-    const explicit = sources.length === 1 && media.length === 1 && media[0] === "test"
-      && (sources[0] === "portfolio_qa" || sources[0] === "context_route_qa");
+    const explicit =
+      sources.length === 1 &&
+      media.length === 1 &&
+      media[0] === "test" &&
+      (sources[0] === "portfolio_qa" || sources[0] === "context_route_qa");
     let source = explicit ? sources[0] : null;
     try {
       const key = "portfolio.demo.qa";
@@ -46,14 +49,24 @@ function startPortfolioDemoMetrics() {
         if (internal && !sources.length && !media.length) source = previous;
         else sessionStorage.removeItem(key);
       }
-    } catch { /* Keep an explicit test marker even if temporary storage is full. */ }
+    } catch {
+      /* Keep an explicit test marker even if temporary storage is full. */
+    }
     return source ? { qaSource: source, qaMedium: "test" } : {};
   }
   function externalReferral() {
     const ref = document.referrer;
-    if (!ref || ref.startsWith(receiver + "/") || ref.startsWith(location.origin + "/")) return {};
+    if (
+      !ref ||
+      ref.startsWith(receiver + "/") ||
+      ref.startsWith(location.origin + "/")
+    )
+      return {};
     // A Google referrer is not proof of organic search. Keep no URL or query.
-    const google = /^https:\/\/(?:www\.)?google\.(?:com|co\.uk|ca|co\.in|com\.au|de|fr|in)\//i.test(ref);
+    const google =
+      /^https:\/\/(?:www\.)?google\.(?:com|co\.uk|ca|co\.in|com\.au|de|fr|in)\//i.test(
+        ref,
+      );
     return { externalReferrer: google ? "google" : "other" };
   }
   // Stop for the lifetime of this frame if a privacy preference changes.
@@ -62,12 +75,21 @@ function startPortfolioDemoMetrics() {
     if (disabled || frame.isConnected === false) return false;
     try {
       const excluded = "portfolio.analytics.excluded";
-      if (location.hash === "#analytics-excluded") sessionStorage.setItem(excluded, "1");
-      if (navigator.doNotTrack !== "1" &&
-          !("globalPrivacyControl" in navigator && navigator.globalPrivacyControl === true) &&
-          sessionStorage.getItem(excluded) !== "1" &&
-          localStorage.getItem(excluded) !== "1") return true;
-    } catch { /* Treat newly blocked app storage as an exclusion. */ }
+      if (location.hash === "#analytics-excluded")
+        sessionStorage.setItem(excluded, "1");
+      if (
+        navigator.doNotTrack !== "1" &&
+        !(
+          "globalPrivacyControl" in navigator &&
+          navigator.globalPrivacyControl === true
+        ) &&
+        sessionStorage.getItem(excluded) !== "1" &&
+        localStorage.getItem(excluded) !== "1"
+      )
+        return true;
+    } catch {
+      /* Treat newly blocked app storage as an exclusion. */
+    }
     disabled = true;
     frame.remove();
     return false;
@@ -79,7 +101,10 @@ function startPortfolioDemoMetrics() {
     if (!view || !frame.isConnected || view.top !== view) return () => {};
     const clock = () => view.performance.now();
     let suspended = false;
-    const focused = () => !suspended && document.visibilityState === "visible" && document.hasFocus();
+    const focused = () =>
+      !suspended &&
+      document.visibilityState === "visible" &&
+      document.hasFocus();
     let foreground = focused();
     let previous = clock();
     let idleAt = previous + 60000;
@@ -99,7 +124,10 @@ function startPortfolioDemoMetrics() {
       const seconds = Math.min(60, Math.floor(elapsed / 1000));
       if (seconds > 0) {
         elapsed -= seconds * 1000;
-        frame.contentWindow?.postMessage({ channel: "portfolio-demo-v1", type: "active", seconds }, receiver);
+        frame.contentWindow?.postMessage(
+          { channel: "portfolio-demo-v1", type: "active", seconds },
+          receiver,
+        );
       }
     }
     function pause() {
@@ -126,8 +154,22 @@ function startPortfolioDemoMetrics() {
     document.addEventListener("visibilitychange", transition, options);
     view.addEventListener("focus", transition, { signal: controller.signal });
     view.addEventListener("blur", pause, { signal: controller.signal });
-    view.addEventListener("pagehide", () => { suspended = true; pause(); }, options);
-    view.addEventListener("pageshow", () => { suspended = false; transition(); }, options);
+    view.addEventListener(
+      "pagehide",
+      () => {
+        suspended = true;
+        pause();
+      },
+      options,
+    );
+    view.addEventListener(
+      "pageshow",
+      () => {
+        suspended = false;
+        transition();
+      },
+      options,
+    );
     const timer = view.setInterval(flush, 20000);
     return () => {
       flush();
@@ -163,7 +205,9 @@ function startPortfolioDemoMetrics() {
           type: "open",
           path,
           clientId,
-          ...qaCampaign(), ...externalReferral(), fromPortfolio: document.referrer.startsWith(receiver + "/"),
+          ...qaCampaign(),
+          ...externalReferral(),
+          fromPortfolio: document.referrer.startsWith(receiver + "/"),
           internal: document.referrer.startsWith(location.origin + "/"),
         },
         receiver,
